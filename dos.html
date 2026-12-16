@@ -1,0 +1,2073 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Wyprawa po Nagrodę — 3 Etapy</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #fff0f5;
+            --bg-secondary: #ffe4ee;
+            --surface: #ffffff;
+            --rose-light: #f9a8d4;
+            --rose-medium: #ec4899;
+            --rose-deep: #be185d;
+            --berry-dark: #500724;
+            --wall-color: #831843;
+            --parchment-bg: #fdf8ee;
+            --shadow-soft: 0 10px 25px -5px rgba(131, 24, 67, 0.14);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: linear-gradient(160deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            color: var(--berry-dark);
+            touch-action: manipulation;
+        }
+
+        /* Główna struktura gry (ukryta do momentu kliknięcia Rozpocznij grę) */
+        .app-shell {
+            display: none;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            height: 100dvh;
+            max-width: 540px;
+            margin: 0 auto;
+            padding: 12px 16px 18px;
+        }
+
+        .app-shell.active {
+            display: flex;
+        }
+
+        /* Górny pasek postępu */
+        .hud-header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            background: var(--surface);
+            border: 1.5px solid #fbcfe8;
+            border-radius: 16px;
+            padding: 10px 14px;
+            box-shadow: var(--shadow-soft);
+            flex-shrink: 0;
+        }
+
+        .hud-level-pill {
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            background: #fce7f3;
+            color: var(--rose-deep);
+            border: 1px solid #f9a8d4;
+            padding: 4px 10px;
+            border-radius: 8px;
+            white-space: nowrap;
+        }
+
+        .hud-counter {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-weight: 700;
+            font-size: 0.96rem;
+            color: var(--berry-dark);
+            white-space: nowrap;
+        }
+
+        .hud-counter svg {
+            width: 20px;
+            height: 20px;
+            flex-shrink: 0;
+        }
+
+        .hud-status {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 5px 10px;
+            border-radius: 99px;
+            background: #fdf2f8;
+            color: var(--rose-deep);
+            border: 1px solid #f9a8d4;
+            white-space: nowrap;
+            transition: background 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+        }
+
+        .hud-status.unlocked {
+            background: #fce7f3;
+            color: #9d174d;
+            border-color: #ec4899;
+        }
+
+        .hud-status svg {
+            width: 14px;
+            height: 14px;
+            stroke: currentColor;
+            stroke-width: 2.2;
+            fill: none;
+            flex-shrink: 0;
+        }
+
+        /* Obszar płótna gry */
+        .canvas-stage {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 8px 0;
+        }
+
+        .toast-banner {
+            display: none;
+            position: absolute;
+            top: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--berry-dark);
+            color: #ffffff;
+            font-size: 0.8rem;
+            font-weight: 600;
+            padding: 7px 14px;
+            border-radius: 99px;
+            box-shadow: 0 8px 20px rgba(80, 7, 36, 0.28);
+            white-space: nowrap;
+            z-index: 15;
+            pointer-events: none;
+        }
+
+        .toast-banner.visible {
+            display: block;
+        }
+
+        .canvas-frame {
+            background: var(--surface);
+            padding: 8px;
+            border-radius: 22px;
+            border: 2px solid #f9a8d4;
+            box-shadow: var(--shadow-soft);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        canvas {
+            display: block;
+            border-radius: 14px;
+            touch-action: none;
+        }
+
+        /* Panel przycisków sterujących */
+        .controls-dock {
+            flex-shrink: 0;
+            width: 100%;
+            min-height: 162px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding-top: 2px;
+        }
+
+        .control-mode {
+            display: none;
+            width: 100%;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .control-mode.active {
+            display: flex;
+        }
+
+        /* D-Pad dla Etapu 1 */
+        .dpad-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 66px);
+            grid-template-rows: repeat(3, 52px);
+            gap: 6px;
+            align-items: center;
+            justify-items: center;
+        }
+
+        .ctrl-btn {
+            width: 66px;
+            height: 52px;
+            border-radius: 16px;
+            border: 1.5px solid #f472b6;
+            background: linear-gradient(180deg, #ffffff 0%, #fce7f3 100%);
+            color: var(--rose-deep);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 0 #db2777, 0 8px 16px rgba(190, 24, 93, 0.16);
+            cursor: pointer;
+            touch-action: manipulation;
+            transition: transform 0.06s ease, box-shadow 0.06s ease, background 0.1s ease;
+        }
+
+        .ctrl-btn svg {
+            width: 26px;
+            height: 26px;
+            stroke: currentColor;
+            stroke-width: 2.6;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            fill: none;
+            pointer-events: none;
+        }
+
+        .ctrl-btn.active,
+        .ctrl-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #db2777, 0 3px 8px rgba(190, 24, 93, 0.2);
+            background: linear-gradient(180deg, #fbcfe8 0%, #f9a8d4 100%);
+            color: var(--berry-dark);
+        }
+
+        .btn-up    { grid-column: 2; grid-row: 1; }
+        .btn-left  { grid-column: 1; grid-row: 2; }
+        .btn-right { grid-column: 3; grid-row: 2; }
+        .btn-down  { grid-column: 2; grid-row: 3; }
+
+        .dpad-center {
+            grid-column: 2;
+            grid-row: 2;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #fbcfe8;
+            border: 1.5px solid #f9a8d4;
+        }
+
+        /* Przycisk SKOK dla Etapu 2 */
+        .jump-btn {
+            width: 100%;
+            max-width: 280px;
+            height: 78px;
+            border-radius: 20px;
+            border: 2px solid #f472b6;
+            background: linear-gradient(180deg, #ffffff 0%, #fce7f3 100%);
+            color: var(--rose-deep);
+            font-family: inherit;
+            font-size: 1.12rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            box-shadow: 0 5px 0 #db2777, 0 10px 20px rgba(190, 24, 93, 0.18);
+            cursor: pointer;
+            touch-action: manipulation;
+            transition: transform 0.06s ease, box-shadow 0.06s ease, background 0.1s ease;
+        }
+
+        .jump-btn svg {
+            width: 26px;
+            height: 26px;
+            stroke: currentColor;
+            stroke-width: 2.6;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            fill: none;
+            pointer-events: none;
+        }
+
+        .jump-btn.active,
+        .jump-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #db2777, 0 4px 10px rgba(190, 24, 93, 0.22);
+            background: linear-gradient(180deg, #fbcfe8 0%, #f9a8d4 100%);
+            color: var(--berry-dark);
+        }
+
+        /* Przyciski Lewo / Prawo dla Etapu 3 */
+        .lr-controls {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 24px;
+            width: 100%;
+        }
+
+        .lr-btn {
+            width: 120px;
+            height: 78px;
+            border-radius: 20px;
+            border: 2px solid #f472b6;
+            background: linear-gradient(180deg, #ffffff 0%, #fce7f3 100%);
+            color: var(--rose-deep);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 5px 0 #db2777, 0 10px 20px rgba(190, 24, 93, 0.18);
+            cursor: pointer;
+            touch-action: manipulation;
+            transition: transform 0.06s ease, box-shadow 0.06s ease, background 0.1s ease;
+        }
+
+        .lr-btn svg {
+            width: 32px;
+            height: 32px;
+            stroke: currentColor;
+            stroke-width: 2.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            fill: none;
+            pointer-events: none;
+        }
+
+        .lr-btn.active,
+        .lr-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #db2777, 0 4px 10px rgba(190, 24, 93, 0.22);
+            background: linear-gradient(180deg, #fbcfe8 0%, #f9a8d4 100%);
+            color: var(--berry-dark);
+        }
+
+        /* Ekran startowy na czystym różowym tle */
+        .start-screen {
+            display: none;
+            position: fixed;
+            inset: 0;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 90;
+        }
+
+        .start-screen.open {
+            display: flex;
+        }
+
+        /* Nakładki przejścia i zwycięstwa (ściśle ukryte dopóki nie są otwarte) */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(80, 7, 36, 0.74);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 100;
+        }
+
+        .modal-overlay.open {
+            display: flex;
+        }
+
+        .intro-card {
+            width: 100%;
+            max-width: 400px;
+            background: var(--surface);
+            border: 2px solid #f9a8d4;
+            border-radius: 24px;
+            padding: 28px 24px;
+            box-shadow: 0 20px 45px rgba(131, 24, 67, 0.22);
+            color: var(--berry-dark);
+            text-align: center;
+        }
+
+        .intro-title {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: var(--berry-dark);
+            margin-bottom: 14px;
+        }
+
+        .intro-description {
+            background: #fff5f8;
+            border: 1px solid #fbcfe8;
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 22px;
+            font-size: 0.94rem;
+            line-height: 1.6;
+            color: #6b1136;
+            text-align: center;
+        }
+
+        .action-btn {
+            width: 100%;
+            padding: 15px 20px;
+            border: none;
+            border-radius: 14px;
+            background: linear-gradient(135deg, var(--rose-medium) 0%, var(--rose-deep) 100%);
+            color: #ffffff;
+            font-family: inherit;
+            font-weight: 700;
+            font-size: 1rem;
+            letter-spacing: 0.03em;
+            cursor: pointer;
+            touch-action: manipulation;
+            box-shadow: 0 8px 18px rgba(190, 24, 93, 0.3);
+            transition: transform 0.12s ease, filter 0.12s ease;
+        }
+
+        .action-btn:active {
+            transform: scale(0.98);
+            filter: brightness(0.95);
+        }
+
+        /* Przygodowy kupon na wycieczkę */
+        .expedition-ticket {
+            position: relative;
+            width: 100%;
+            max-width: 420px;
+            background-color: var(--parchment-bg);
+            background-image:
+                radial-gradient(circle at 0 50%, rgba(80, 7, 36, 0.74) 14px, transparent 15px),
+                radial-gradient(circle at 100% 50%, rgba(80, 7, 36, 0.74) 14px, transparent 15px);
+            border-radius: 20px;
+            padding: 26px 24px;
+            box-shadow: 0 24px 50px rgba(30, 4, 14, 0.45);
+            color: #3b2314;
+            overflow: hidden;
+        }
+
+        .ticket-inner-border {
+            border: 2px solid #c5a880;
+            border-radius: 14px;
+            padding: 22px 18px;
+            position: relative;
+            background: linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(245,232,208,0.35) 100%);
+        }
+
+        .ticket-inner-border::before {
+            content: "";
+            position: absolute;
+            inset: 4px;
+            border: 1px dashed #d6be9c;
+            border-radius: 10px;
+            pointer-events: none;
+        }
+
+        .compass-emblem {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 12px;
+        }
+
+        .compass-emblem svg {
+            width: 58px;
+            height: 58px;
+            color: var(--rose-deep);
+        }
+
+        .ticket-subtitle {
+            text-align: center;
+            font-size: 0.74rem;
+            font-weight: 700;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--rose-deep);
+            margin-bottom: 6px;
+        }
+
+        .ticket-headline {
+            font-family: 'Cinzel', Georgia, serif;
+            font-weight: 800;
+            font-size: 1.32rem;
+            line-height: 1.32;
+            text-align: center;
+            color: #2c1810;
+            letter-spacing: 0.03em;
+            margin: 8px 0 16px;
+            text-transform: uppercase;
+        }
+
+        .ticket-perforation {
+            border-top: 2px dashed #cbb492;
+            margin: 16px -18px;
+            position: relative;
+        }
+
+        .ticket-details {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            font-size: 0.76rem;
+            margin-bottom: 18px;
+            padding: 0 4px;
+        }
+
+        .detail-block span {
+            display: block;
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: #8c6239;
+            margin-bottom: 2px;
+        }
+
+        .detail-block strong {
+            font-weight: 700;
+            color: #2c1810;
+        }
+
+        .stamp-badge {
+            display: inline-block;
+            border: 2px solid var(--rose-deep);
+            color: var(--rose-deep);
+            font-family: 'Cinzel', serif;
+            font-weight: 800;
+            font-size: 0.72rem;
+            letter-spacing: 0.12em;
+            padding: 3px 9px;
+            border-radius: 6px;
+            transform: rotate(-3deg);
+        }
+
+        @media (max-height: 670px) {
+            .app-shell {
+                padding: 8px 12px 10px;
+            }
+            .controls-dock {
+                min-height: 140px;
+            }
+            .dpad-grid {
+                grid-template-columns: repeat(3, 58px);
+                grid-template-rows: repeat(3, 44px);
+                gap: 5px;
+            }
+            .ctrl-btn {
+                width: 58px;
+                height: 44px;
+                border-radius: 13px;
+            }
+            .jump-btn, .lr-btn {
+                height: 64px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Ekran startowy widoczny na samym początku na czystym różowym tle -->
+<div id="introOverlay" class="start-screen open" role="dialog" aria-modal="true" aria-labelledby="introTitle">
+    <div class="intro-card">
+        <h1 id="introTitle" class="intro-title">Wyprawa po Nagrodę</h1>
+        <p class="intro-description">
+            Zbierz 31 serduszek w labiryncie, pokonaj tor przeszkód na dystansie 2500 m zbierając min. 15 serc, a na końcu złap 25 spadających serduszek, aby odebrać swoją nagrodę. Na telefonie przytrzymuj strzałki, aby się poruszać.
+        </p>
+        <button type="button" id="startGameBtn" class="action-btn">Rozpocznij grę</button>
+    </div>
+</div>
+
+<!-- Główny interfejs rozgrywki -->
+<div id="appShell" class="app-shell">
+    <header class="hud-header">
+        <span id="hudLevelPill" class="hud-level-pill">Etap 1 / 3</span>
+
+        <div class="hud-counter" aria-live="polite">
+            <svg id="hudMainIcon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+            </svg>
+            <span id="hudCounterText">0 / 31</span>
+        </div>
+
+        <div id="exitStatus" class="hud-status">
+            <svg id="lockIcon" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="4" y="11" width="16" height="10" rx="2"></rect>
+                <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+            </svg>
+            <span id="exitStatusText">Wyjście zamknięte</span>
+        </div>
+    </header>
+
+    <main class="canvas-stage" id="canvasStage">
+        <div id="toastBanner" class="toast-banner">Wszystkie serca zebrane. Wyjście otwarte!</div>
+        <div class="canvas-frame" id="canvasFrame">
+            <canvas id="gameCanvas"></canvas>
+        </div>
+    </main>
+
+    <nav class="controls-dock" aria-label="Sterowanie w grze">
+        <!-- Poziom 1: 4 strzałki (przytrzymaj, aby iść) -->
+        <div id="controlsLevel1" class="control-mode active">
+            <div class="dpad-grid">
+                <button type="button" class="ctrl-btn btn-up" data-dir="up" aria-label="W górę">
+                    <svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"></polyline></svg>
+                </button>
+                <button type="button" class="ctrl-btn btn-left" data-dir="left" aria-label="W lewo">
+                    <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </button>
+                <div class="dpad-center" aria-hidden="true"></div>
+                <button type="button" class="ctrl-btn btn-right" data-dir="right" aria-label="W prawo">
+                    <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </button>
+                <button type="button" class="ctrl-btn btn-down" data-dir="down" aria-label="W dół">
+                    <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Poziom 2: Przycisk SKOK -->
+        <div id="controlsLevel2" class="control-mode">
+            <button type="button" id="jumpBtn" class="jump-btn" aria-label="Podwójny skok">
+                <svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"></polyline></svg>
+                <span>SKOK (x2)</span>
+            </button>
+        </div>
+
+        <!-- Poziom 3: Przytrzymaj Lewo lub Prawo -->
+        <div id="controlsLevel3" class="control-mode">
+            <div class="lr-controls">
+                <button type="button" class="lr-btn" data-dir="left" aria-label="W lewo">
+                    <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </button>
+                <button type="button" class="lr-btn" data-dir="right" aria-label="W prawo">
+                    <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </button>
+            </div>
+        </div>
+    </nav>
+</div>
+
+<!-- Ekran przejścia pomiędzy etapami -->
+<div id="transitionOverlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="transitionTitle">
+    <div class="intro-card">
+        <h1 id="transitionTitle" class="intro-title">Etap 1 ukończony!</h1>
+        <p id="transitionDesc" class="intro-description">
+            Wszystkie 31 serduszek zebrane. Teraz czas na bieg z przeszkodami — naciskaj przycisk SKOK lub ekran, aby przeskakiwać przeszkody.
+        </p>
+        <button type="button" id="nextLevelBtn" class="action-btn">Przejdź do Etapu 2</button>
+    </div>
+</div>
+
+<!-- Ekran zwycięstwa z przygodowym kuponem -->
+<div id="victoryOverlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="voucherTitle">
+    <div class="expedition-ticket">
+        <div class="ticket-inner-border">
+            <div class="compass-emblem" aria-hidden="true">
+                <svg viewBox="0 0 64 64" fill="none">
+                    <circle cx="32" cy="32" r="28" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 3"/>
+                    <circle cx="32" cy="32" r="22" stroke="currentColor" stroke-width="1.4"/>
+                    <polygon points="32,6 37,27 58,32 37,37 32,58 27,37 6,32 27,27" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                    <polygon points="32,6 35,29 32,32 29,29" fill="currentColor"/>
+                    <circle cx="32" cy="32" r="3" fill="#fdf8ee" stroke="currentColor" stroke-width="1.6"/>
+                </svg>
+            </div>
+
+            <p class="ticket-subtitle">Nagroda za ukończenie przygody</p>
+            <h1 id="voucherTitle" class="ticket-headline">
+                Kupon na wycieczkę w wybrane przez ciebie miejsce
+            </h1>
+
+            <div class="ticket-perforation"></div>
+
+            <div class="ticket-details">
+                <div class="detail-block">
+                    <span>Kierunek podróży</span>
+                    <strong>Dowolny na mapie</strong>
+                </div>
+                <div class="detail-block" style="text-align: right;">
+                    <span>Status biletu</span>
+                    <div class="stamp-badge">ZATWIERDZONO</div>
+                </div>
+            </div>
+
+            <button type="button" id="replayBtn" class="action-btn">Zagraj ponownie</button>
+        </div>
+    </div>
+</div>
+
+<script>
+(() => {
+    /**
+     * Stałe konfiguracyjne dla 3 etapów gry.
+     */
+    const MAZE_COLS = 15;
+    const MAZE_ROWS = 15;
+    const L1_TOTAL_HEARTS = 31;
+    const L2_TARGET_DISTANCE = 2500;
+    const L2_MIN_HEARTS = 15;
+    const L3_TARGET_HEARTS = 25;
+
+    const appShell = document.getElementById('appShell');
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const canvasStage = document.getElementById('canvasStage');
+    const canvasFrame = document.getElementById('canvasFrame');
+
+    const hudLevelPill = document.getElementById('hudLevelPill');
+    const hudMainIcon = document.getElementById('hudMainIcon');
+    const hudCounterText = document.getElementById('hudCounterText');
+    const exitStatusEl = document.getElementById('exitStatus');
+    const exitStatusTextEl = document.getElementById('exitStatusText');
+    const lockIconEl = document.getElementById('lockIcon');
+    const toastBannerEl = document.getElementById('toastBanner');
+
+    const controlsLevel1 = document.getElementById('controlsLevel1');
+    const controlsLevel2 = document.getElementById('controlsLevel2');
+    const controlsLevel3 = document.getElementById('controlsLevel3');
+    const jumpBtn = document.getElementById('jumpBtn');
+
+    const introOverlayEl = document.getElementById('introOverlay');
+    const startGameBtn = document.getElementById('startGameBtn');
+    const transitionOverlayEl = document.getElementById('transitionOverlay');
+    const transitionTitleEl = document.getElementById('transitionTitle');
+    const transitionDescEl = document.getElementById('transitionDesc');
+    const nextLevelBtn = document.getElementById('nextLevelBtn');
+    const victoryOverlayEl = document.getElementById('victoryOverlay');
+    const replayBtn = document.getElementById('replayBtn');
+
+    /**
+     * Maszyna stanów gry:
+     * 'START' | 'LEVEL1' | 'TRANSITION_1_2' | 'LEVEL2' | 'TRANSITION_2_3' | 'LEVEL3' | 'VICTORY'
+     */
+    let gameState = 'START';
+
+    let boardWidth = 300;
+    let boardHeight = 300;
+    let cellSize = 20;
+    let lastTimestamp = 0;
+    let animTime = 0;
+    let toastTimeout = null;
+    let loopStarted = false;
+
+    let heldDirection = null;
+    const activeKeys = new Set();
+
+    // --- STAN ETAPU 1: LABIRYNT 15x15 ---
+    let mazeGrid = [];
+    let mazeHearts = [];
+    let mazeExitCell = { c: MAZE_COLS - 2, r: MAZE_ROWS - 2 };
+    let l1Collected = 0;
+    let l1ExitUnlocked = false;
+    const l1Player = {
+        x: 1.5,
+        y: 1.5,
+        radius: 0.30,
+        speed: 4.1,
+        facing: 1,
+        walkPhase: 0,
+        isMoving: false
+    };
+
+    // --- STAN ETAPU 2: BIEG PRZEZ PRZESZKODY (CHROME DINO) ---
+    const runner = {
+        x: 0.19,
+        y: 0,
+        vy: 0,
+        grounded: true,
+        jumpsUsed: 0,
+        maxJumps: 2,
+        walkPhase: 0,
+        distance: 0,
+        heartsCollected: 0,
+        speed: 0.68,
+        obstacles: [],
+        decorHearts: [],
+        clouds: [],
+        spawnTimer: 0.9,
+        groundOffset: 0,
+        flashTimer: 0
+    };
+
+    // --- STAN ETAPU 3: ŁAPACZ SERDUSZEK ---
+    const catcher = {
+        x: 0.5,
+        speed: 0.85,
+        facing: 1,
+        walkPhase: 0,
+        isMoving: false,
+        caught: 0,
+        items: [],
+        spawnTimer: 0.35,
+        shakeTimer: 0
+    };
+
+    function updateControlsVisibility(levelNum) {
+        controlsLevel1.classList.toggle('active', levelNum === 1);
+        controlsLevel2.classList.toggle('active', levelNum === 2);
+        controlsLevel3.classList.toggle('active', levelNum === 3);
+    }
+
+    function showToast(message) {
+        toastBannerEl.textContent = message;
+        toastBannerEl.classList.add('visible');
+        if (toastTimeout) clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+            toastBannerEl.classList.remove('visible');
+        }, 2800);
+    }
+
+    // =========================================================================
+    // ETAP 1: LABIRYNT 15x15 (31 SERDUSZEK)
+    // =========================================================================
+
+    function generateMaze() {
+        mazeGrid = Array.from({ length: MAZE_ROWS }, () => Array(MAZE_COLS).fill(1));
+
+        function carve(c, r) {
+            mazeGrid[r][c] = 0;
+            const dirs = [[0, -2], [2, 0], [0, 2], [-2, 0]];
+            for (let i = dirs.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [dirs[i], dirs[j]] = [dirs[j], dirs[i]];
+            }
+            for (const [dc, dr] of dirs) {
+                const nc = c + dc;
+                const nr = r + dr;
+                if (nc > 0 && nc < MAZE_COLS - 1 && nr > 0 && nr < MAZE_ROWS - 1 && mazeGrid[nr][nc] === 1) {
+                    mazeGrid[r + dr / 2][c + dc / 2] = 0;
+                    carve(nc, nr);
+                }
+            }
+        }
+
+        carve(1, 1);
+
+        // Kilka dodatkowych przejść, aby labirynt 15x15 był przyjemniejszy i nie zmuszał do długiego zawracania
+        let opened = 0;
+        let guard = 0;
+        while (opened < 8 && guard < 250) {
+            guard++;
+            const c = 2 + Math.floor(Math.random() * (MAZE_COLS - 4));
+            const r = 2 + Math.floor(Math.random() * (MAZE_ROWS - 4));
+            if (mazeGrid[r][c] === 1) {
+                const hPass = mazeGrid[r][c - 1] === 0 && mazeGrid[r][c + 1] === 0 && mazeGrid[r - 1][c] === 1 && mazeGrid[r + 1][c] === 1;
+                const vPass = mazeGrid[r - 1][c] === 0 && mazeGrid[r + 1][c] === 0 && mazeGrid[r][c - 1] === 1 && mazeGrid[r][c + 1] === 1;
+                if (hPass || vPass) {
+                    mazeGrid[r][c] = 0;
+                    opened++;
+                }
+            }
+        }
+
+        mazeExitCell = { c: MAZE_COLS - 2, r: MAZE_ROWS - 2 };
+        mazeGrid[mazeExitCell.r][mazeExitCell.c] = 0;
+    }
+
+    function placeMazeHearts() {
+        const freeCells = [];
+        for (let r = 1; r < MAZE_ROWS - 1; r++) {
+            for (let c = 1; c < MAZE_COLS - 1; c++) {
+                const isStart = (c === 1 && r === 1);
+                const isExit = (c === mazeExitCell.c && r === mazeExitCell.r);
+                if (mazeGrid[r][c] === 0 && !isStart && !isExit) {
+                    freeCells.push({ c, r });
+                }
+            }
+        }
+        for (let i = freeCells.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [freeCells[i], freeCells[j]] = [freeCells[j], freeCells[i]];
+        }
+        mazeHearts = freeCells.slice(0, Math.min(L1_TOTAL_HEARTS, freeCells.length)).map((cell, idx) => ({
+            c: cell.c,
+            r: cell.r,
+            collected: false,
+            phase: idx * 0.45
+        }));
+    }
+
+    function setupLevel1() {
+        l1Collected = 0;
+        l1ExitUnlocked = false;
+        heldDirection = null;
+        activeKeys.clear();
+        clearButtonHighlights();
+
+        l1Player.x = 1.5;
+        l1Player.y = 1.5;
+        l1Player.facing = 1;
+        l1Player.walkPhase = 0;
+        l1Player.isMoving = false;
+
+        generateMaze();
+        placeMazeHearts();
+        updateControlsVisibility(1);
+        updateHud();
+        toastBannerEl.classList.remove('visible');
+    }
+
+    function collidesWithWall(nx, ny) {
+        const r = l1Player.radius;
+        const minC = Math.floor(nx - r);
+        const maxC = Math.floor(nx + r);
+        const minR = Math.floor(ny - r);
+        const maxR = Math.floor(ny + r);
+
+        for (let row = minR; row <= maxR; row++) {
+            for (let col = minC; col <= maxC; col++) {
+                if (row < 0 || row >= MAZE_ROWS || col < 0 || col >= MAZE_COLS || mazeGrid[row][col] === 1) {
+                    const closestX = Math.max(col, Math.min(nx, col + 1));
+                    const closestY = Math.max(row, Math.min(ny, row + 1));
+                    const dx = nx - closestX;
+                    const dy = ny - closestY;
+                    if (dx * dx + dy * dy < r * r) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    function updateLevel1(dt) {
+        if (!heldDirection) {
+            l1Player.isMoving = false;
+            return;
+        }
+
+        l1Player.isMoving = true;
+        l1Player.walkPhase += dt * 15;
+
+        let vx = 0;
+        let vy = 0;
+        if (heldDirection === 'up') vy = -1;
+        else if (heldDirection === 'down') vy = 1;
+        else if (heldDirection === 'left') { vx = -1; l1Player.facing = -1; }
+        else if (heldDirection === 'right') { vx = 1; l1Player.facing = 1; }
+
+        const step = l1Player.speed * dt;
+        const targetX = l1Player.x + vx * step;
+        const targetY = l1Player.y + vy * step;
+
+        if (!collidesWithWall(targetX, targetY)) {
+            l1Player.x = targetX;
+            l1Player.y = targetY;
+        } else {
+            // Wygładzone prześlizgiwanie na rogach korytarzy
+            const cornerAssist = step * 0.85;
+            if (vx !== 0) {
+                const centerY = Math.floor(l1Player.y) + 0.5;
+                const diffY = centerY - l1Player.y;
+                if (Math.abs(diffY) > 0.03 && Math.abs(diffY) < 0.48) {
+                    const slideY = l1Player.y + Math.sign(diffY) * Math.min(Math.abs(diffY), cornerAssist);
+                    if (!collidesWithWall(l1Player.x, slideY)) l1Player.y = slideY;
+                }
+            } else if (vy !== 0) {
+                const centerX = Math.floor(l1Player.x) + 0.5;
+                const diffX = centerX - l1Player.x;
+                if (Math.abs(diffX) > 0.03 && Math.abs(diffX) < 0.48) {
+                    const slideX = l1Player.x + Math.sign(diffX) * Math.min(Math.abs(diffX), cornerAssist);
+                    if (!collidesWithWall(slideX, l1Player.y)) l1Player.x = slideX;
+                }
+            }
+        }
+
+        for (const heart of mazeHearts) {
+            if (!heart.collected) {
+                const distSq = (l1Player.x - (heart.c + 0.5)) ** 2 + (l1Player.y - (heart.r + 0.5)) ** 2;
+                if (distSq < 0.34) {
+                    heart.collected = true;
+                    l1Collected++;
+                    if (l1Collected >= L1_TOTAL_HEARTS && !l1ExitUnlocked) {
+                        l1ExitUnlocked = true;
+                        showToast('Wszystkie serca zebrane. Wyjście otwarte!');
+                    }
+                    updateHud();
+                }
+            }
+        }
+
+        const exitDistSq = (l1Player.x - (mazeExitCell.c + 0.5)) ** 2 + (l1Player.y - (mazeExitCell.r + 0.5)) ** 2;
+        if (exitDistSq < 0.28) {
+            if (l1ExitUnlocked) {
+                heldDirection = null;
+                clearButtonHighlights();
+                toastBannerEl.classList.remove('visible');
+                gameState = 'TRANSITION_1_2';
+                transitionTitleEl.textContent = 'Etap 1 ukończony!';
+                transitionDescEl.textContent = 'Wszystkie 31 serduszek zebrane. Teraz czas na prawdziwe wyzwanie: przebiegnij 2500 m, przeskakuj wysokie kryształy i nietoperze (masz podwójny skok!) oraz zbierz min. 15 serduszek po drodze.';
+                nextLevelBtn.textContent = 'Przejdź do Etapu 2';
+                transitionOverlayEl.classList.add('open');
+            } else {
+                showToast('Zostało jeszcze serc: ' + (L1_TOTAL_HEARTS - l1Collected));
+            }
+        }
+    }
+
+    // =========================================================================
+    // ETAP 2: BIEG PRZEZ PRZESZKODY (CHROME DINO - WERSJA ZAAWANSOWANA)
+    // =========================================================================
+
+    function setupLevel2() {
+        heldDirection = null;
+        activeKeys.clear();
+        clearButtonHighlights();
+
+        runner.x = 0.19;
+        runner.y = 0;
+        runner.vy = 0;
+        runner.grounded = true;
+        runner.jumpsUsed = 0;
+        runner.walkPhase = 0;
+        runner.distance = 0;
+        runner.heartsCollected = 0;
+        runner.speed = 0.68;
+        runner.obstacles = [];
+        runner.decorHearts = [];
+        runner.spawnTimer = 0.9;
+        runner.groundOffset = 0;
+        runner.flashTimer = 0;
+
+        runner.clouds = [
+            { x: 0.2, y: 0.18, s: 1.0 },
+            { x: 0.62, y: 0.13, s: 0.8 },
+            { x: 0.92, y: 0.24, s: 1.15 }
+        ];
+
+        updateControlsVisibility(2);
+        updateHud();
+        toastBannerEl.classList.remove('visible');
+    }
+
+    function triggerRunnerJump() {
+        if (gameState !== 'LEVEL2') return;
+        if (runner.jumpsUsed < runner.maxJumps) {
+            runner.vy = runner.jumpsUsed === 0 ? 1.44 : 1.28;
+            runner.grounded = false;
+            runner.jumpsUsed++;
+        }
+    }
+
+    function updateLevel2(dt) {
+        if (runner.flashTimer > 0) {
+            runner.flashTimer = Math.max(0, runner.flashTimer - dt);
+        }
+
+        // Stopniowe przyspieszanie w miarę przebiegniętego dystansu
+        const progressRatio = Math.min(1, runner.distance / L2_TARGET_DISTANCE);
+        runner.speed = 0.68 + progressRatio * 0.38;
+        runner.distance += runner.speed * 280 * dt;
+        runner.groundOffset = (runner.groundOffset + runner.speed * dt) % 1;
+
+        if (runner.grounded) {
+            runner.walkPhase += dt * (18 + progressRatio * 6);
+        }
+
+        if (!runner.grounded) {
+            runner.y += runner.vy * dt;
+            runner.vy -= 4.05 * dt;
+            if (runner.y <= 0) {
+                runner.y = 0;
+                runner.vy = 0;
+                runner.grounded = true;
+                runner.jumpsUsed = 0;
+            }
+        }
+
+        for (const cl of runner.clouds) {
+            cl.x -= runner.speed * 0.22 * dt;
+            if (cl.x < -0.2) cl.x = 1.18;
+        }
+
+        runner.spawnTimer -= dt;
+        const stillNeedsFinish = runner.distance < L2_TARGET_DISTANCE - 90 || runner.heartsCollected < L2_MIN_HEARTS;
+
+        if (runner.spawnTimer <= 0 && stillNeedsFinish) {
+            const types = ['crystal', 'bush', 'double_crystal', 'tall_cluster', 'bat'];
+            const type = types[Math.floor(Math.random() * types.length)];
+
+            let obsW = 0.058;
+            let obsH = 0.095;
+            let obsY = 0;
+
+            if (type === 'bush') {
+                obsW = 0.064;
+                obsH = 0.075;
+            } else if (type === 'double_crystal') {
+                obsW = 0.088;
+                obsH = 0.105;
+            } else if (type === 'tall_cluster') {
+                obsW = 0.105;
+                obsH = 0.145;
+            } else if (type === 'bat') {
+                obsW = 0.076;
+                obsH = 0.052;
+                obsY = Math.random() < 0.5 ? 0.055 : 0.125;
+            }
+
+            runner.obstacles.push({
+                x: 1.08,
+                y: obsY,
+                w: obsW,
+                h: obsH,
+                type,
+                wingPhase: Math.random() * Math.PI * 2
+            });
+
+            // Umieszczanie serduszek do zebrania nad przeszkodami lub na łuku podwójnego skoku
+            const heartY = type === 'bat'
+                ? (obsY > 0.09 ? 0.04 : obsY + obsH + 0.085)
+                : (obsY + obsH + 0.095);
+
+            runner.decorHearts.push({
+                x: 1.08 + obsW * 0.5,
+                y: Math.min(0.32, heartY),
+                collected: false
+            });
+
+            const minInterval = Math.max(0.76, 1.05 - progressRatio * 0.28);
+            runner.spawnTimer = minInterval + Math.random() * 0.48;
+        }
+
+        const playerHalfW = 0.026;
+        const playerH = 0.112;
+
+        for (let i = runner.obstacles.length - 1; i >= 0; i--) {
+            const obs = runner.obstacles[i];
+            const extraBatSpeed = obs.type === 'bat' ? 0.12 : 0;
+            obs.x -= (runner.speed + extraBatSpeed) * dt;
+            obs.wingPhase += dt * 16;
+
+            const pLeft = runner.x - playerHalfW * 0.70;
+            const pRight = runner.x + playerHalfW * 0.70;
+            const pBottom = runner.y;
+            const pTop = runner.y + playerH * 0.84;
+
+            const oLeft = obs.x + obs.w * 0.16;
+            const oRight = obs.x + obs.w * 0.84;
+            const oBottom = obs.y + obs.h * 0.10;
+            const oTop = obs.y + obs.h * 0.85;
+
+            if (pRight > oLeft && pLeft < oRight && pBottom < oTop && pTop > oBottom) {
+                showToast('Potknięcie! Spróbuj ponownie (użyj podwójnego skoku)');
+                setupLevel2();
+                runner.flashTimer = 0.26;
+                return;
+            }
+
+            if (obs.x + obs.w < -0.15) {
+                runner.obstacles.splice(i, 1);
+            }
+        }
+
+        for (let i = runner.decorHearts.length - 1; i >= 0; i--) {
+            const dh = runner.decorHearts[i];
+            dh.x -= runner.speed * dt;
+            if (!dh.collected) {
+                const dx = Math.abs(runner.x - dh.x);
+                const dy = Math.abs((runner.y + playerH * 0.5) - dh.y);
+                if (dx < 0.068 && dy < 0.088) {
+                    dh.collected = true;
+                    runner.heartsCollected++;
+                }
+            }
+            if (dh.x < -0.15 || dh.collected) {
+                runner.decorHearts.splice(i, 1);
+            }
+        }
+
+        updateHud();
+
+        if (runner.distance >= L2_TARGET_DISTANCE && runner.heartsCollected >= L2_MIN_HEARTS) {
+            runner.distance = L2_TARGET_DISTANCE;
+            updateHud();
+            toastBannerEl.classList.remove('visible');
+            gameState = 'TRANSITION_2_3';
+            transitionTitleEl.textContent = 'Etap 2 ukończony!';
+            transitionDescEl.textContent = 'Bieg na 2500 m zaliczony! Przed Tobą ostatnie wyzwanie: złap 25 spadających serduszek i omijaj ciemne chmurki burzowe.';
+            nextLevelBtn.textContent = 'Przejdź do Etapu 3';
+            transitionOverlayEl.classList.add('open');
+        }
+    }
+
+    // =========================================================================
+    // ETAP 3: ŁAPACZ SPADAJĄCYCH SERDUSZEK
+    // =========================================================================
+
+    function setupLevel3() {
+        heldDirection = null;
+        activeKeys.clear();
+        clearButtonHighlights();
+
+        catcher.x = 0.5;
+        catcher.facing = 1;
+        catcher.walkPhase = 0;
+        catcher.isMoving = false;
+        catcher.caught = 0;
+        catcher.items = [];
+        catcher.spawnTimer = 0.35;
+        catcher.shakeTimer = 0;
+
+        updateControlsVisibility(3);
+        updateHud();
+        toastBannerEl.classList.remove('visible');
+    }
+
+    function updateLevel3(dt) {
+        if (catcher.shakeTimer > 0) {
+            catcher.shakeTimer = Math.max(0, catcher.shakeTimer - dt);
+        }
+
+        if (heldDirection === 'left') {
+            catcher.x = Math.max(0.08, catcher.x - catcher.speed * dt);
+            catcher.facing = -1;
+            catcher.isMoving = true;
+            catcher.walkPhase += dt * 16;
+        } else if (heldDirection === 'right') {
+            catcher.x = Math.min(0.92, catcher.x + catcher.speed * dt);
+            catcher.facing = 1;
+            catcher.isMoving = true;
+            catcher.walkPhase += dt * 16;
+        } else {
+            catcher.isMoving = false;
+        }
+
+        catcher.spawnTimer -= dt;
+        if (catcher.spawnTimer <= 0) {
+            const isStorm = Math.random() < 0.28;
+            catcher.items.push({
+                x: 0.08 + Math.random() * 0.84,
+                y: -0.06,
+                vy: (isStorm ? 0.34 : 0.30) + Math.random() * 0.14,
+                type: isStorm ? 'storm' : 'heart',
+                wobble: Math.random() * Math.PI * 2
+            });
+            catcher.spawnTimer = 0.48 + Math.random() * 0.32;
+        }
+
+        const catchY = 0.84;
+        for (let i = catcher.items.length - 1; i >= 0; i--) {
+            const item = catcher.items[i];
+            item.y += item.vy * dt;
+            item.wobble += dt * 4;
+
+            const dx = Math.abs(item.x - catcher.x);
+            const dy = Math.abs(item.y - catchY);
+
+            if (dx < 0.075 && dy < 0.065) {
+                if (item.type === 'heart') {
+                    catcher.caught++;
+                    updateHud();
+                    if (catcher.caught >= L3_TARGET_HEARTS) {
+                        heldDirection = null;
+                        clearButtonHighlights();
+                        toastBannerEl.classList.remove('visible');
+                        gameState = 'VICTORY';
+                        victoryOverlayEl.classList.add('open');
+                        return;
+                    }
+                } else {
+                    catcher.caught = Math.max(0, catcher.caught - 2);
+                    catcher.shakeTimer = 0.32;
+                    updateHud();
+                    showToast('Uważaj na burzową chmurkę! (-2 serca)');
+                }
+                catcher.items.splice(i, 1);
+                continue;
+            }
+
+            if (item.y > 1.08) {
+                catcher.items.splice(i, 1);
+            }
+        }
+    }
+
+    // =========================================================================
+    // ZARZĄDZANIE STANEM GRY I PASEM HUD
+    // =========================================================================
+
+    function startGame(e) {
+        if (e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        if (gameState !== 'START') return;
+
+        introOverlayEl.classList.remove('open');
+        appShell.classList.add('active');
+        gameState = 'LEVEL1';
+        setupLevel1();
+        resizeCanvas();
+
+        lastTimestamp = performance.now();
+        if (!loopStarted) {
+            loopStarted = true;
+            requestAnimationFrame(gameLoop);
+        }
+    }
+
+    function handleNextLevel(e) {
+        if (e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        transitionOverlayEl.classList.remove('open');
+        if (gameState === 'TRANSITION_1_2') {
+            gameState = 'LEVEL2';
+            setupLevel2();
+        } else if (gameState === 'TRANSITION_2_3') {
+            gameState = 'LEVEL3';
+            setupLevel3();
+        }
+    }
+
+    function handleReplay(e) {
+        if (e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        victoryOverlayEl.classList.remove('open');
+        transitionOverlayEl.classList.remove('open');
+        gameState = 'LEVEL1';
+        setupLevel1();
+        resizeCanvas();
+    }
+
+    function updateHud() {
+        const heartSvg = '<path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>';
+        const flagSvg = '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line>';
+
+        if (gameState === 'START' || gameState === 'LEVEL1' || gameState === 'TRANSITION_1_2') {
+            hudLevelPill.textContent = 'Etap 1 / 3';
+            hudMainIcon.innerHTML = heartSvg;
+            hudMainIcon.style.fill = 'var(--rose-medium)';
+            hudMainIcon.style.stroke = 'none';
+            hudCounterText.textContent = `${l1Collected} / ${L1_TOTAL_HEARTS}`;
+
+            if (l1ExitUnlocked) {
+                exitStatusEl.classList.add('unlocked');
+                exitStatusTextEl.textContent = 'Wyjście otwarte';
+                lockIconEl.innerHTML = '<rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 7.6-1.7"></path>';
+            } else {
+                exitStatusEl.classList.remove('unlocked');
+                exitStatusTextEl.textContent = 'Wyjście zamknięte';
+                lockIconEl.innerHTML = '<rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path>';
+            }
+        } else if (gameState === 'LEVEL2' || gameState === 'TRANSITION_2_3') {
+            hudLevelPill.textContent = 'Etap 2 / 3';
+            hudMainIcon.innerHTML = flagSvg;
+            hudMainIcon.style.fill = 'none';
+            hudMainIcon.style.stroke = 'var(--rose-medium)';
+            hudMainIcon.style.strokeWidth = '2.2';
+            const distShown = Math.min(L2_TARGET_DISTANCE, Math.floor(runner.distance));
+            hudCounterText.textContent = `${distShown} / ${L2_TARGET_DISTANCE} m`;
+
+            const heartsMet = runner.heartsCollected >= L2_MIN_HEARTS;
+            exitStatusEl.classList.toggle('unlocked', heartsMet);
+            exitStatusTextEl.textContent = `Serca: ${runner.heartsCollected} / ${L2_MIN_HEARTS}`;
+            lockIconEl.innerHTML = '<path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"></path>';
+        } else {
+            hudLevelPill.textContent = 'Etap 3 / 3';
+            hudMainIcon.innerHTML = heartSvg;
+            hudMainIcon.style.fill = 'var(--rose-medium)';
+            hudMainIcon.style.stroke = 'none';
+            hudCounterText.textContent = `${catcher.caught} / ${L3_TARGET_HEARTS}`;
+
+            exitStatusEl.classList.add('unlocked');
+            exitStatusTextEl.textContent = 'Deszcz serc';
+            lockIconEl.innerHTML = '<path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"></path>';
+        }
+    }
+
+    function resizeCanvas() {
+        if (!appShell.classList.contains('active')) return;
+        const rect = canvasStage.getBoundingClientRect();
+        const availableW = Math.max(220, rect.width - 20);
+        const availableH = Math.max(220, rect.height - 20);
+        const rawBoardSize = Math.floor(Math.min(availableW, availableH));
+
+        cellSize = Math.max(15, Math.floor(rawBoardSize / MAZE_COLS));
+        const boardPx = cellSize * MAZE_COLS;
+        boardWidth = boardPx;
+        boardHeight = boardPx;
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        canvas.style.width = boardPx + 'px';
+        canvas.style.height = boardPx + 'px';
+        canvas.width = Math.floor(boardPx * dpr);
+        canvas.height = Math.floor(boardPx * dpr);
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        render();
+    }
+
+    // =========================================================================
+    // RENDEROWANIE GRAFICZNE (BOHATERKA + 3 ETAPY)
+    // =========================================================================
+
+    function drawHeartShape(cx, cy, size, fillStyle) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.beginPath();
+        const topCurveHeight = size * 0.3;
+        ctx.moveTo(0, topCurveHeight);
+        ctx.bezierCurveTo(0, 0, -size / 2, 0, -size / 2, topCurveHeight);
+        ctx.bezierCurveTo(-size / 2, (size + topCurveHeight) / 2, 0, (size + topCurveHeight) / 1.35, 0, size);
+        ctx.bezierCurveTo(0, (size + topCurveHeight) / 1.35, size / 2, (size + topCurveHeight) / 2, size / 2, topCurveHeight);
+        ctx.bezierCurveTo(size / 2, 0, 0, 0, 0, topCurveHeight);
+        ctx.closePath();
+        ctx.fillStyle = fillStyle;
+        ctx.fill();
+        ctx.restore();
+    }
+
+    /**
+     * Rysuje wektorową postać dziewczyny w blond włosach z grzywką,
+     * niebieskimi oczami i różową sukienką.
+     */
+    function drawGirlCharacter(px, py, size, facing, isMoving, walkPhase) {
+        ctx.save();
+
+        const bobY = isMoving
+            ? -Math.abs(Math.sin(walkPhase)) * (size * 0.085)
+            : Math.sin(animTime * 3) * (size * 0.02);
+        const tilt = isMoving ? Math.sin(walkPhase) * 0.09 : 0;
+
+        ctx.beginPath();
+        ctx.ellipse(px, py + size * 0.34, size * 0.25, size * 0.09, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(131, 24, 67, 0.22)';
+        ctx.fill();
+
+        ctx.translate(px, py + bobY);
+        ctx.rotate(tilt);
+
+        const s = size * 0.92;
+        const dirOffset = facing * s * 0.025;
+
+        // Tylna warstwa długich blond włosów
+        ctx.fillStyle = '#eab308';
+        ctx.strokeStyle = '#854d0e';
+        ctx.lineWidth = Math.max(1.1, size * 0.045);
+
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.26, -s * 0.12);
+        ctx.quadraticCurveTo(-s * 0.34, s * 0.14, -s * 0.24, s * 0.30);
+        ctx.quadraticCurveTo(0, s * 0.34, s * 0.24, s * 0.30);
+        ctx.quadraticCurveTo(s * 0.34, s * 0.14, s * 0.26, -s * 0.12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Buciki
+        const leftStep = isMoving ? Math.sin(walkPhase) * s * 0.045 : 0;
+        const rightStep = isMoving ? -Math.sin(walkPhase) * s * 0.045 : 0;
+
+        ctx.fillStyle = '#9d174d';
+        ctx.beginPath();
+        ctx.arc(-s * 0.09, s * 0.31 + leftStep, s * 0.055, 0, Math.PI * 2);
+        ctx.arc(s * 0.09, s * 0.31 + rightStep, s * 0.055, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Różowa sukienka
+        ctx.fillStyle = '#ec4899';
+        ctx.strokeStyle = '#831843';
+        ctx.lineWidth = Math.max(1.1, size * 0.045);
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.12, s * 0.07);
+        ctx.lineTo(-s * 0.21, s * 0.28);
+        ctx.quadraticCurveTo(0, s * 0.31, s * 0.21, s * 0.28);
+        ctx.lineTo(s * 0.12, s * 0.07);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Biały kołnierzyk
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.09, s * 0.08);
+        ctx.lineTo(0, s * 0.15);
+        ctx.lineTo(s * 0.09, s * 0.08);
+        ctx.closePath();
+        ctx.fill();
+
+        // Rączki
+        ctx.fillStyle = '#ffedd5';
+        ctx.strokeStyle = '#9a3412';
+        ctx.lineWidth = Math.max(1, size * 0.038);
+        ctx.beginPath();
+        ctx.arc(-s * 0.18, s * 0.18 - leftStep * 0.5, s * 0.048, 0, Math.PI * 2);
+        ctx.arc(s * 0.18, s * 0.18 - rightStep * 0.5, s * 0.048, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Głowa
+        const headY = -s * 0.11;
+        const headR = s * 0.23;
+
+        ctx.fillStyle = '#ffedd5';
+        ctx.strokeStyle = '#9a3412';
+        ctx.lineWidth = Math.max(1.1, size * 0.045);
+        ctx.beginPath();
+        ctx.arc(0, headY, headR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Niebieskie oczy z refleksami
+        const eyeY = headY + s * 0.025;
+        const eyeSpacing = s * 0.088;
+        const eyeRx = s * 0.042;
+        const eyeRy = s * 0.052;
+
+        [-1, 1].forEach(side => {
+            const ex = side * eyeSpacing + dirOffset;
+            ctx.fillStyle = '#0284c7';
+            ctx.beginPath();
+            ctx.ellipse(ex, eyeY, eyeRx, eyeRy, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = Math.max(1.2, size * 0.048);
+            ctx.beginPath();
+            ctx.arc(ex, eyeY, eyeRx * 1.05, Math.PI * 1.1, Math.PI * 1.9);
+            ctx.stroke();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(ex - eyeRx * 0.28, eyeY - eyeRy * 0.32, eyeRx * 0.42, 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        // Rumieńce i uśmiech
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.32)';
+        ctx.beginPath();
+        ctx.ellipse(-s * 0.135 + dirOffset, eyeY + s * 0.052, s * 0.036, s * 0.02, 0, 0, Math.PI * 2);
+        ctx.ellipse(s * 0.135 + dirOffset, eyeY + s * 0.052, s * 0.036, s * 0.02, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#9f1239';
+        ctx.lineWidth = Math.max(1, size * 0.038);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(dirOffset, eyeY + s * 0.055, s * 0.042, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+
+        // Przednie blond włosy z grzywką
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = '#a16207';
+        ctx.lineWidth = Math.max(1.1, size * 0.045);
+
+        ctx.beginPath();
+        ctx.arc(0, headY - s * 0.015, headR * 1.07, Math.PI * 0.92, Math.PI * 2.08);
+        ctx.quadraticCurveTo(s * 0.28, headY + s * 0.14, s * 0.21, headY + s * 0.25);
+        ctx.quadraticCurveTo(s * 0.17, headY + s * 0.06, s * 0.12, headY - s * 0.03);
+        ctx.lineTo(s * 0.04, headY - s * 0.08);
+        ctx.lineTo(0, headY - s * 0.02);
+        ctx.lineTo(-s * 0.05, headY - s * 0.08);
+        ctx.lineTo(-s * 0.12, headY - s * 0.03);
+        ctx.quadraticCurveTo(-s * 0.17, headY + s * 0.06, -s * 0.21, headY + s * 0.25);
+        ctx.quadraticCurveTo(-s * 0.28, headY + s * 0.14, -headR * 1.04, headY + s * 0.03);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Kokardka
+        const bowX = -s * 0.14;
+        const bowY = headY - s * 0.19;
+        ctx.fillStyle = '#db2777';
+        ctx.beginPath();
+        ctx.moveTo(bowX, bowY);
+        ctx.lineTo(bowX - s * 0.06, bowY - s * 0.035);
+        ctx.lineTo(bowX - s * 0.05, bowY + s * 0.035);
+        ctx.closePath();
+        ctx.moveTo(bowX, bowY);
+        ctx.lineTo(bowX + s * 0.055, bowY - s * 0.04);
+        ctx.lineTo(bowX + s * 0.055, bowY + s * 0.03);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    function renderLevel1() {
+        ctx.fillStyle = '#fff5f8';
+        ctx.fillRect(0, 0, boardWidth, boardHeight);
+
+        for (let r = 0; r < MAZE_ROWS; r++) {
+            for (let c = 0; c < MAZE_COLS; c++) {
+                if (mazeGrid[r][c] === 1) {
+                    const x = c * cellSize;
+                    const y = r * cellSize;
+                    ctx.fillStyle = '#831843';
+                    ctx.fillRect(x, y, cellSize + 0.5, cellSize + 0.5);
+                    ctx.fillStyle = '#9d174d';
+                    ctx.fillRect(x + 1, y + 1, cellSize - 2, Math.max(2, cellSize * 0.18));
+                }
+            }
+        }
+
+        ctx.fillStyle = 'rgba(244, 114, 182, 0.22)';
+        ctx.beginPath();
+        ctx.arc(1.5 * cellSize, 1.5 * cellSize, cellSize * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+
+        const ex = (mazeExitCell.c + 0.5) * cellSize;
+        const ey = (mazeExitCell.r + 0.5) * cellSize;
+        const pulse = 0.5 + 0.5 * Math.sin(animTime * 4);
+
+        if (l1ExitUnlocked) {
+            const grad = ctx.createRadialGradient(ex, ey, cellSize * 0.08, ex, ey, cellSize * 0.52);
+            grad.addColorStop(0, '#ffffff');
+            grad.addColorStop(0.55, '#f472b6');
+            grad.addColorStop(1, 'rgba(236, 72, 153, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(ex, ey, cellSize * (0.44 + pulse * 0.08), 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#be185d';
+            ctx.lineWidth = Math.max(2, cellSize * 0.09);
+            ctx.strokeRect(
+                mazeExitCell.c * cellSize + cellSize * 0.18,
+                mazeExitCell.r * cellSize + cellSize * 0.18,
+                cellSize * 0.64,
+                cellSize * 0.64
+            );
+        } else {
+            ctx.fillStyle = '#fbcfe8';
+            ctx.fillRect(
+                mazeExitCell.c * cellSize + cellSize * 0.16,
+                mazeExitCell.r * cellSize + cellSize * 0.16,
+                cellSize * 0.68,
+                cellSize * 0.68
+            );
+            ctx.strokeStyle = '#9d174d';
+            ctx.lineWidth = 1.6;
+            ctx.strokeRect(
+                mazeExitCell.c * cellSize + cellSize * 0.16,
+                mazeExitCell.r * cellSize + cellSize * 0.16,
+                cellSize * 0.68,
+                cellSize * 0.68
+            );
+
+            ctx.fillStyle = '#831843';
+            const lw = cellSize * 0.32;
+            const lh = cellSize * 0.24;
+            ctx.fillRect(ex - lw / 2, ey - lh / 4, lw, lh);
+            ctx.beginPath();
+            ctx.arc(ex, ey - lh / 4, lw * 0.32, Math.PI, 0);
+            ctx.strokeStyle = '#831843';
+            ctx.lineWidth = Math.max(1.5, cellSize * 0.07);
+            ctx.stroke();
+        }
+
+        for (const heart of mazeHearts) {
+            if (!heart.collected) {
+                const hx = (heart.c + 0.5) * cellSize;
+                const floatOffset = Math.sin(animTime * 3.4 + heart.phase) * (cellSize * 0.06);
+                const hy = (heart.r + 0.32) * cellSize + floatOffset;
+                drawHeartShape(hx, hy, cellSize * 0.44, '#ec4899');
+            }
+        }
+
+        drawGirlCharacter(
+            l1Player.x * cellSize,
+            l1Player.y * cellSize,
+            cellSize,
+            l1Player.facing,
+            l1Player.isMoving,
+            l1Player.walkPhase
+        );
+    }
+
+    function drawSoftCloud(cx, cy, radius) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.arc(cx - radius * 0.85, cy + radius * 0.22, radius * 0.68, 0, Math.PI * 2);
+        ctx.arc(cx + radius * 0.85, cy + radius * 0.22, radius * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    function renderLevel2() {
+        const w = boardWidth;
+        const h = boardHeight;
+        const groundY = h * 0.78;
+
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+        skyGrad.addColorStop(0, '#ffe4ee');
+        skyGrad.addColorStop(1, '#fff5f8');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, w, groundY);
+
+        const progress = Math.min(1, runner.distance / L2_TARGET_DISTANCE);
+        ctx.fillStyle = 'rgba(249, 168, 212, 0.35)';
+        ctx.fillRect(w * 0.08, h * 0.055, w * 0.84, 8);
+        ctx.fillStyle = '#ec4899';
+        ctx.fillRect(w * 0.08, h * 0.055, w * 0.84 * progress, 8);
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        for (const cl of runner.clouds) {
+            drawSoftCloud(cl.x * w, cl.y * h, w * 0.042 * cl.s);
+        }
+
+        ctx.fillStyle = '#fbcfe8';
+        ctx.beginPath();
+        ctx.moveTo(0, groundY);
+        ctx.quadraticCurveTo(w * 0.25, groundY - h * 0.11, w * 0.52, groundY);
+        ctx.quadraticCurveTo(w * 0.78, groundY - h * 0.09, w, groundY);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#831843';
+        ctx.fillRect(0, groundY, w, h - groundY);
+        ctx.fillStyle = '#be185d';
+        ctx.fillRect(0, groundY, w, 6);
+
+        ctx.fillStyle = '#9d174d';
+        const dashStep = w * 0.12;
+        const offsetPx = runner.groundOffset * w;
+        for (let x = -dashStep; x < w + dashStep; x += dashStep) {
+            const drawX = ((x - offsetPx) % (w + dashStep) + (w + dashStep)) % (w + dashStep) - dashStep * 0.5;
+            ctx.fillRect(drawX, groundY + 16, dashStep * 0.45, 4);
+        }
+
+        for (const dh of runner.decorHearts) {
+            if (!dh.collected) {
+                drawHeartShape(dh.x * w, groundY - dh.y * h, w * 0.048, '#ec4899');
+            }
+        }
+
+        for (const obs of runner.obstacles) {
+            const ox = obs.x * w;
+            const ow = obs.w * w;
+            const oh = obs.h * h;
+            const oy = groundY - obs.y * h - oh;
+
+            if (obs.type === 'bat') {
+                // Przelatujący ciemny nietoperz
+                const cx = ox + ow * 0.5;
+                const cy = oy + oh * 0.5;
+                const flap = Math.sin(obs.wingPhase) * (oh * 0.45);
+
+                ctx.fillStyle = '#500724';
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.quadraticCurveTo(cx - ow * 0.35, cy - oh * 0.55 + flap, ox, cy + flap * 0.6);
+                ctx.quadraticCurveTo(cx - ow * 0.25, cy + oh * 0.2, cx, cy + oh * 0.15);
+                ctx.quadraticCurveTo(cx + ow * 0.25, cy + oh * 0.2, ox + ow, cy + flap * 0.6);
+                ctx.quadraticCurveTo(cx + ow * 0.35, cy - oh * 0.55 + flap, cx, cy);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.arc(cx, cy, oh * 0.26, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#f472b6';
+                ctx.beginPath();
+                ctx.arc(cx - oh * 0.09, cy - oh * 0.03, 1.8, 0, Math.PI * 2);
+                ctx.arc(cx + oh * 0.09, cy - oh * 0.03, 1.8, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (obs.type === 'bush') {
+                ctx.fillStyle = '#be185d';
+                ctx.beginPath();
+                ctx.arc(ox + ow * 0.3, oy + oh * 0.62, ow * 0.32, 0, Math.PI * 2);
+                ctx.arc(ox + ow * 0.7, oy + oh * 0.62, ow * 0.32, 0, Math.PI * 2);
+                ctx.arc(ox + ow * 0.5, oy + oh * 0.38, ow * 0.36, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (obs.type === 'tall_cluster') {
+                // Wysoki potrójny klaster kryształów (wymaga wysokiego lub podwójnego skoku)
+                const specs = [
+                    { shift: 0.0, width: 0.36, height: 0.72 },
+                    { shift: 0.30, width: 0.42, height: 1.0 },
+                    { shift: 0.64, width: 0.36, height: 0.80 }
+                ];
+                specs.forEach(sp => {
+                    const cw = ow * sp.width;
+                    const ch = oh * sp.height;
+                    const cx = ox + ow * sp.shift;
+                    const cy = groundY - ch;
+                    ctx.fillStyle = '#831843';
+                    ctx.beginPath();
+                    ctx.moveTo(cx, groundY);
+                    ctx.lineTo(cx + cw * 0.5, cy);
+                    ctx.lineTo(cx + cw, groundY);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.fillStyle = '#ec4899';
+                    ctx.beginPath();
+                    ctx.moveTo(cx + cw * 0.5, cy);
+                    ctx.lineTo(cx + cw * 0.74, groundY);
+                    ctx.lineTo(cx + cw * 0.5, groundY);
+                    ctx.closePath();
+                    ctx.fill();
+                });
+            } else if (obs.type === 'double_crystal') {
+                [0, 0.48].forEach((shift, idx) => {
+                    const cw = ow * 0.48;
+                    const ch = idx === 0 ? oh : oh * 0.82;
+                    const cx = ox + ow * shift;
+                    const cy = groundY - ch;
+                    ctx.fillStyle = '#9d174d';
+                    ctx.beginPath();
+                    ctx.moveTo(cx, groundY);
+                    ctx.lineTo(cx + cw * 0.5, cy);
+                    ctx.lineTo(cx + cw, groundY);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.fillStyle = '#f472b6';
+                    ctx.beginPath();
+                    ctx.moveTo(cx + cw * 0.5, cy);
+                    ctx.lineTo(cx + cw * 0.72, groundY);
+                    ctx.lineTo(cx + cw * 0.5, groundY);
+                    ctx.closePath();
+                    ctx.fill();
+                });
+            } else {
+                ctx.fillStyle = '#9d174d';
+                ctx.beginPath();
+                ctx.moveTo(ox, groundY);
+                ctx.lineTo(ox + ow * 0.5, oy);
+                ctx.lineTo(ox + ow, groundY);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = '#f472b6';
+                ctx.beginPath();
+                ctx.moveTo(ox + ow * 0.5, oy);
+                ctx.lineTo(ox + ow * 0.75, groundY);
+                ctx.lineTo(ox + ow * 0.5, groundY);
+                ctx.closePath();
+                ctx.fill();
+            }
+        }
+
+        const charSize = w * 0.145;
+        const charX = runner.x * w;
+        const charY = groundY - runner.y * h - charSize * 0.34;
+        drawGirlCharacter(charX, charY, charSize, 1, runner.grounded, runner.walkPhase);
+
+        if (runner.flashTimer > 0) {
+            ctx.fillStyle = `rgba(236, 72, 153, ${runner.flashTimer * 1.4})`;
+            ctx.fillRect(0, 0, w, h);
+        }
+    }
+
+    function renderLevel3() {
+        const w = boardWidth;
+        const h = boardHeight;
+        const groundY = h * 0.88;
+
+        ctx.save();
+        if (catcher.shakeTimer > 0) {
+            const mag = (catcher.shakeTimer / 0.32) * 6;
+            ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+        }
+
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+        skyGrad.addColorStop(0, '#ffd6e7');
+        skyGrad.addColorStop(1, '#fff5f8');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, w, groundY);
+
+        const progress = Math.min(1, catcher.caught / L3_TARGET_HEARTS);
+        ctx.fillStyle = 'rgba(249, 168, 212, 0.35)';
+        ctx.fillRect(w * 0.08, h * 0.045, w * 0.84, 8);
+        ctx.fillStyle = '#ec4899';
+        ctx.fillRect(w * 0.08, h * 0.045, w * 0.84 * progress, 8);
+
+        ctx.fillStyle = '#fbcfe8';
+        ctx.fillRect(0, groundY, w, h - groundY);
+        ctx.fillStyle = '#f472b6';
+        ctx.fillRect(0, groundY, w, 4);
+
+        for (const item of catcher.items) {
+            const ix = item.x * w + Math.sin(item.wobble) * 3;
+            const iy = item.y * h;
+
+            if (item.type === 'heart') {
+                drawHeartShape(ix, iy - w * 0.025, w * 0.068, '#ec4899');
+            } else {
+                ctx.fillStyle = '#500724';
+                drawSoftCloud(ix, iy, w * 0.036);
+                ctx.strokeStyle = '#f472b6';
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.moveTo(ix, iy + w * 0.015);
+                ctx.lineTo(ix - w * 0.012, iy + w * 0.042);
+                ctx.lineTo(ix + w * 0.008, iy + w * 0.042);
+                ctx.lineTo(ix - w * 0.005, iy + w * 0.068);
+                ctx.stroke();
+            }
+        }
+
+        const charSize = w * 0.165;
+        const charX = catcher.x * w;
+        const charY = groundY - charSize * 0.34;
+        drawGirlCharacter(charX, charY, charSize, catcher.facing, catcher.isMoving, catcher.walkPhase);
+
+        ctx.restore();
+    }
+
+    function render() {
+        ctx.clearRect(0, 0, boardWidth, boardHeight);
+
+        if (gameState === 'LEVEL1' || gameState === 'TRANSITION_1_2') {
+            renderLevel1();
+        } else if (gameState === 'LEVEL2' || gameState === 'TRANSITION_2_3') {
+            renderLevel2();
+        } else if (gameState === 'LEVEL3' || gameState === 'VICTORY') {
+            renderLevel3();
+        }
+    }
+
+    function gameLoop(timestamp) {
+        if (!lastTimestamp) lastTimestamp = timestamp;
+        const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
+        lastTimestamp = timestamp;
+        animTime += dt;
+
+        if (gameState === 'LEVEL1') {
+            updateLevel1(dt);
+        } else if (gameState === 'LEVEL2') {
+            updateLevel2(dt);
+        } else if (gameState === 'LEVEL3') {
+            updateLevel3(dt);
+        }
+
+        render();
+        requestAnimationFrame(gameLoop);
+    }
+
+    // =========================================================================
+    // OBSŁUGA STEROWANIA (PRZYTRZYMAJ, ABY IŚĆ + KLAWIATURA)
+    // =========================================================================
+
+    function clearButtonHighlights() {
+        document.querySelectorAll('.ctrl-btn, .lr-btn, .jump-btn').forEach(btn => btn.classList.remove('active'));
+    }
+
+    function setDirectionFromButton(dir, btnElement) {
+        if (gameState !== 'LEVEL1' && gameState !== 'LEVEL3') return;
+        heldDirection = dir;
+        clearButtonHighlights();
+        if (btnElement) btnElement.classList.add('active');
+    }
+
+    function releaseDirection() {
+        heldDirection = null;
+        clearButtonHighlights();
+    }
+
+    document.querySelectorAll('.ctrl-btn, .lr-btn').forEach(btn => {
+        const dir = btn.dataset.dir;
+
+        const startHold = (e) => {
+            e.preventDefault();
+            if (btn.setPointerCapture && e.pointerId !== undefined) {
+                try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+            }
+            setDirectionFromButton(dir, btn);
+        };
+
+        const stopHold = (e) => {
+            if (e) e.preventDefault();
+            if (heldDirection === dir) releaseDirection();
+        };
+
+        btn.addEventListener('pointerdown', startHold);
+        btn.addEventListener('pointerup', stopHold);
+        btn.addEventListener('pointercancel', stopHold);
+        btn.addEventListener('lostpointercapture', stopHold);
+        btn.addEventListener('pointerleave', stopHold);
+    });
+
+    jumpBtn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        jumpBtn.classList.add('active');
+        triggerRunnerJump();
+    });
+    jumpBtn.addEventListener('pointerup', () => jumpBtn.classList.remove('active'));
+    jumpBtn.addEventListener('pointercancel', () => jumpBtn.classList.remove('active'));
+    jumpBtn.addEventListener('pointerleave', () => jumpBtn.classList.remove('active'));
+
+    canvasFrame.addEventListener('pointerdown', (e) => {
+        if (gameState === 'LEVEL2') {
+            e.preventDefault();
+            triggerRunnerJump();
+        }
+    });
+
+    const keyToDir = {
+        ArrowUp: 'up', KeyW: 'up',
+        ArrowDown: 'down', KeyS: 'down',
+        ArrowLeft: 'left', KeyA: 'left',
+        ArrowRight: 'right', KeyD: 'right'
+    };
+
+    window.addEventListener('keydown', (e) => {
+        if (e.code === 'Enter' || e.code === 'Space') {
+            if (gameState === 'START') {
+                startGame(e);
+                return;
+            }
+            if (gameState === 'TRANSITION_1_2' || gameState === 'TRANSITION_2_3') {
+                handleNextLevel(e);
+                return;
+            }
+            if (gameState === 'LEVEL2') {
+                e.preventDefault();
+                triggerRunnerJump();
+                return;
+            }
+        }
+
+        if (gameState === 'LEVEL2' && (e.code === 'ArrowUp' || e.code === 'KeyW')) {
+            e.preventDefault();
+            triggerRunnerJump();
+            return;
+        }
+
+        const dir = keyToDir[e.code];
+        if (dir && (gameState === 'LEVEL1' || gameState === 'LEVEL3')) {
+            if (gameState === 'LEVEL3' && (dir === 'up' || dir === 'down')) return;
+            e.preventDefault();
+            activeKeys.add(dir);
+            heldDirection = dir;
+            clearButtonHighlights();
+            document.querySelectorAll(`[data-dir="${dir}"]`).forEach(b => b.classList.add('active'));
+        }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        const dir = keyToDir[e.code];
+        if (dir) {
+            activeKeys.delete(dir);
+            if (activeKeys.size > 0) {
+                const nextDir = Array.from(activeKeys).pop();
+                heldDirection = nextDir;
+                clearButtonHighlights();
+                document.querySelectorAll(`[data-dir="${nextDir}"]`).forEach(b => b.classList.add('active'));
+            } else {
+                releaseDirection();
+            }
+        }
+    });
+
+    window.addEventListener('blur', () => {
+        activeKeys.clear();
+        releaseDirection();
+    });
+
+    startGameBtn.addEventListener('click', startGame);
+    nextLevelBtn.addEventListener('click', handleNextLevel);
+    replayBtn.addEventListener('click', handleReplay);
+    window.addEventListener('resize', resizeCanvas);
+})();
+</script>
+</body>
+</html>

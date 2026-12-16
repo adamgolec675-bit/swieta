@@ -1,0 +1,1869 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#030305">
+<title>Kwiaty które będziesz miała zawsze</title>
+<style>
+  :root {
+    --bg: #030305;
+    --neon: #ffd5df;
+    --neon-hot: #ff7aa0;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  body {
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", "DejaVu Sans Mono", "Courier New", monospace;
+    -webkit-font-smoothing: antialiased;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+  }
+  #stage {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    touch-action: none;
+    cursor: grab;
+  }
+  #stage.grabbing { cursor: grabbing; }
+  #screen {
+    position: absolute;
+    display: block;
+  }
+  /* poświata: kopia obrazu w rozdzielczości siatki, rozmyta i dodana trybem „screen” */
+  .glow {
+    position: absolute;
+    display: block;
+    pointer-events: none;
+    mix-blend-mode: screen;
+  }
+  #glowA { filter: blur(3px); opacity: 0.5; }
+  #glowB { filter: blur(12px); opacity: 0.6; }
+  .vignette {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse 90% 80% at 50% 45%, rgba(0,0,0,0) 58%, rgba(0,0,0,0.55) 100%);
+  }
+  #hud {
+    position: fixed;
+    top: calc(9px + env(safe-area-inset-top));
+    left: 12px;
+    right: 12px;
+    font-size: 10px;
+    line-height: 1.4;
+    letter-spacing: 0.06em;
+    color: rgba(255, 170, 195, 0.36);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+  }
+  #dedication {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 10px 16px calc(16px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: none;
+  }
+  .msg {
+    margin: 0 0 11px;
+    min-height: 1.45em;
+    font-size: clamp(12px, 3.4vw, 19px);
+    line-height: 1.45;
+    letter-spacing: 0.11em;
+    text-align: center;
+    color: var(--neon);
+    text-shadow:
+      0 0 4px rgba(255, 120, 160, 0.85),
+      0 0 14px rgba(255, 70, 120, 0.5),
+      0 0 32px rgba(255, 40, 100, 0.28);
+  }
+  .msg .cursor {
+    display: inline-block;
+    margin-left: 0.12em;
+    color: var(--neon-hot);
+    animation: blink 1.06s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+  #replay {
+    pointer-events: auto;
+    font: inherit;
+    font-size: 10.5px;
+    letter-spacing: 0.2em;
+    color: rgba(255, 190, 208, 0.5);
+    background: rgba(10, 4, 8, 0.35);
+    border: 1px solid rgba(255, 140, 175, 0.2);
+    border-radius: 2px;
+    padding: 7px 14px 7px 12px;
+    cursor: pointer;
+    transition: color 0.25s, border-color 0.25s, box-shadow 0.25s;
+  }
+  #replay:hover,
+  #replay:focus-visible {
+    color: var(--neon);
+    border-color: rgba(255, 140, 175, 0.55);
+    box-shadow: 0 0 14px rgba(255, 80, 130, 0.22);
+    outline: none;
+  }
+  #replay:active { transform: translateY(1px); }
+  /* komunikat widoczny tylko wtedy, gdy skrypt się nie uruchomi (np. podgląd pliku w telefonie) */
+  #notice {
+    position: fixed;
+    top: 38%;
+    left: 8%;
+    right: 8%;
+    text-align: center;
+    font-size: 13px;
+    line-height: 1.6;
+    letter-spacing: 0.04em;
+    color: rgba(255, 200, 215, 0.85);
+  }
+  #notice b { color: #ffd5df; font-weight: normal; }
+  @media (max-height: 520px) {
+    #dedication { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+    .msg { margin-bottom: 6px; }
+    .msg { font-size: 12px; }
+    #replay { font-size: 9.5px; padding: 4px 10px; }
+  }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="screen"></canvas><canvas id="glowA" class="glow"></canvas><canvas id="glowB" class="glow"></canvas></div>
+<div class="vignette"></div>
+<div id="hud">&gt; rose.sh</div>
+<div id="notice">&#10047;<br>Ten podgląd nie uruchamia animacji.<br><b>Otwórz plik w przeglądarce (Safari / Chrome)</b>,<br>żeby róże wyrosły i rozkwitły.</div>
+<footer id="dedication">
+  <p class="msg" aria-label="Kwiaty które będziesz miała zawsze przy sobie"><span id="msgText" aria-hidden="true">Kwiaty które będziesz miała zawsze</span><span class="cursor" aria-hidden="true">&#9613;</span></p>
+  <button id="replay" type="button" title="Odtwórz rozkwitanie (R) · przeciągnij, by obracać bukiet">&#8635; rozkwitnij ponownie</button>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  // skrypt działa -> chowamy komunikat dla podglądów bez JavaScriptu;
+  // gdyby coś się wysypało, pokazujemy błąd na ekranie zamiast czarnego ekranu
+  const notice = document.getElementById('notice');
+  notice.style.display = 'none';
+  let crashed = false;
+  function showError(msg) {
+    if (crashed) return;
+    crashed = true;
+    notice.style.display = 'block';
+    notice.textContent = 'Ups, coś nie zadziałało w tej przeglądarce: ' + msg;
+  }
+  window.addEventListener('error', function (e) { showError((e && e.message) || 'nieznany błąd'); });
+
+  /* =====================================================================
+     1. MATEMATYKA I NARZĘDZIA
+     ===================================================================== */
+  const TAU = Math.PI * 2;
+  const DEG = Math.PI / 180;
+  const GOLDEN = 137.50776405 * DEG;          // kąt złotej proporcji
+  const EMPTY = 1e8;                           // wartość pustej komórki w Z-buforze
+
+  function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function smooth(a, b, x) {
+    let t = (x - a) / (b - a);
+    t = t < 0 ? 0 : (t > 1 ? 1 : t);
+    return t * t * (3 - 2 * t);
+  }
+  function easeOutCubic(t) { t = clamp(t, 0, 1); const m = 1 - t; return 1 - m * m * m; }
+  function easeInOutCubic(t) {
+    t = clamp(t, 0, 1);
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+  function easeOutBack(t) {
+    t = clamp(t, 0, 1);
+    const c1 = 1.3, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  }
+  function invEaseOutCubic(y) { return 1 - Math.cbrt(1 - clamp(y, 0, 1)); }
+
+  function rng(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const V = {
+    add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+    sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+    mul: (a, s) => [a[0] * s, a[1] * s, a[2] * s],
+    dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+    cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+    len: (a) => Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]),
+    norm: (a) => { const l = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
+  };
+
+  /* =====================================================================
+     2. KONFIGURACJA SCENY
+     ===================================================================== */
+  const RAMP = '.:-=+*%&#@';                  // od najciemniejszego do najjaśniejszego
+  const BG = [3, 3, 5];                        // #030305
+  const BG32 = (0xFF000000 | (BG[2] << 16) | (BG[1] << 8) | BG[0]) >>> 0;
+
+  const NPET = 25;                             // płatków w każdej róży
+  const PU = 11, PV = 13;                      // siatka parametryczna płatka (u × v)
+  const CAM_D = 9.0;                           // odległość kamery od osi obrotu
+  const TILT_DEF = 20 * DEG;                   // domyślnie kamera lekko z góry
+  const TILT_MIN = 4 * DEG, TILT_MAX = 38 * DEG;
+  const SPIN_PERIOD = 26;                      // sekundy na pełny obrót 360° po rozkwicie
+  const TARGET_PTS = 90000;                    // docelowa liczba punktów 3D na klatkę
+  const TYPE_START = 3.4;                      // start pisania dedykacji
+  const MSG = 'Kwiaty które będziesz miała zawsze';
+
+  // Światła w przestrzeni widoku (kamera patrzy w -Z)
+  const L1 = V.norm([-0.45, 0.62, 0.64]);
+  const L2 = V.norm([0.78, -0.12, 0.45]);
+
+  const PAL = {
+    crimson:  { base: [0.24, 0.00, 0.020], mid: [0.82, 0.02, 0.07], edge: [1.00, 0.22, 0.24], sheen: 0.34 },
+    burgundy: { base: [0.11, 0.00, 0.025], mid: [0.46, 0.01, 0.10], edge: [0.74, 0.08, 0.22], sheen: 0.62 },
+    blush:    { base: [0.50, 0.08, 0.22], mid: [0.98, 0.40, 0.58], edge: [1.00, 0.72, 0.82], sheen: 0.28 },
+    cream:    { base: [0.46, 0.36, 0.22], mid: [0.90, 0.82, 0.64], edge: [0.98, 0.95, 0.85], sheen: 0.20 },
+    peach:    { base: [0.62, 0.20, 0.07], mid: [1.00, 0.57, 0.34], edge: [1.00, 0.84, 0.66], sheen: 0.26 }
+  };
+
+  // Okrągły bukiet (kopuła) do oglądania z każdej strony:
+  // róże leżą na półkuli i patrzą promieniście na zewnątrz – 1 na szczycie, 5 w górnym pierścieniu, 6 w dolnym.
+  const DOME_C = [0, 0.10, 0];                 // środek kopuły
+  const DOME_R = 0.90;                         // promień kopuły
+  const BIND = [0, -0.80, 0];                  // miejsce związania łodyg (pod kopułą)
+
+  const GREEN_D = [0.03, 0.20, 0.06];
+  const GREEN_M = [0.12, 0.43, 0.12];
+  const GREEN_L = [0.34, 0.68, 0.25];
+  const RIBBON = [0.98, 0.58, 0.70];
+
+  /* =====================================================================
+     3. ŁATY GEOMETRII (siatki parametryczne)
+     ===================================================================== */
+  const patches = [];
+  let NV = 0;
+  function addPatch(kind, nu, nv, wrap, build) {
+    const p = { kind: kind, nu: nu, nv: nv, wrap: wrap, build: build, off: NV, id: patches.length + 1, vis: false };
+    NV += nu * nv;
+    patches.push(p);
+    return p;
+  }
+
+  let POS, NRM, COL, MAT;                      // świat: pozycje, normalne, kolor bazowy, materiał
+  let SX, SY, SZ, SI, CR, CG, CB;              // po transformacji: ekran, głębia, jasność, kolor
+
+  function putV(k, x, y, z, r, g, b, occ, sheen) {
+    const k3 = k * 3;
+    POS[k3] = x; POS[k3 + 1] = y; POS[k3 + 2] = z;
+    COL[k3] = r; COL[k3 + 1] = g; COL[k3 + 2] = b;
+    MAT[k * 2] = occ; MAT[k * 2 + 1] = sheen;
+  }
+
+  // Lokalny układ kwiatu (oś Y = oś kwiatu) -> świat
+  function headPut(R, k, lx, ly, lz, S, r, g, b, occ, sheen) {
+    const P0 = R.P0, A = R.A, ex = R.ex, ez = R.ez;
+    ly += 0.075;
+    putV(k,
+      P0[0] + (ex[0] * lx + A[0] * ly + ez[0] * lz) * S,
+      P0[1] + (ex[1] * lx + A[1] * ly + ez[1] * lz) * S,
+      P0[2] + (ex[2] * lx + A[2] * ly + ez[2] * lz) * S,
+      r, g, b, occ, sheen);
+  }
+
+  /* ---------- łodyga: odcinek dolny + krzywa Béziera ---------- */
+  function bez(a, b, c, d, t) {
+    const m = 1 - t, b0 = m * m * m, b1 = 3 * m * m * t, b2 = 3 * m * t * t, b3 = t * t * t;
+    return [
+      a[0] * b0 + b[0] * b1 + c[0] * b2 + d[0] * b3,
+      a[1] * b0 + b[1] * b1 + c[1] * b2 + d[1] * b3,
+      a[2] * b0 + b[2] * b1 + c[2] * b2 + d[2] * b3
+    ];
+  }
+
+  function makeStemCurve(R, rnd) {
+    const ang = Math.atan2(R.C[2], R.C[0]) + 0.5 + (rnd() - 0.5) * 0.4;
+    const rB = R.C[1] > DOME_C[1] + DOME_R * 0.95 ? 0.004 : 0.034;
+    const B = [BIND[0] + Math.cos(ang) * rB, BIND[1] + (rnd() - 0.5) * 0.03, BIND[2] + Math.sin(ang) * rB];
+    const P3 = R.P0;
+    const Q2 = V.sub(P3, V.mul(R.A, 0.30 * R.s));
+    const span = V.sub(Q2, B);
+    const sl = V.len(span);
+    // przy wiązaniu łodygi biegną prawie równolegle, wyżej łagodnie rozchylają się ku kwiatom
+    const Q1 = V.add(B, [span[0] * 0.16 + (rnd() - 0.5) * 0.04, sl * 0.42, span[2] * 0.16 + (rnd() - 0.5) * 0.04]);
+    const d0 = V.norm(V.sub(Q1, B));
+    let upLen = 0, prev = B;
+    for (let i = 1; i <= 20; i++) {
+      const p = bez(B, Q1, Q2, P3, i / 20);
+      upLen += V.len(V.sub(p, prev));
+      prev = p;
+    }
+    const st = { E: B, B: B, Q1: Q1, Q2: Q2, P3: P3, d0: d0, lowLen: 0, upLen: upLen, tB: 0, len: 0,
+                 baseLow: 0.58 + rnd() * 0.16, lowK: 0.86 + rnd() * 0.22, w: 0.9 + rnd() * 0.2 };
+    setStemLow(st, 0);
+    return st;
+  }
+
+  // Długość dolnej części łodyg (pod wstążką) dopasowuje się do proporcji ekranu
+  function setStemLow(st, extra) {
+    st.lowLen = st.baseLow + extra * st.lowK;
+    st.E = V.sub(st.B, V.mul(st.d0, st.lowLen));
+    st.tB = st.lowLen / (st.lowLen + st.upLen);
+    st.len = st.lowLen + st.upLen;
+  }
+
+  function stemEval(st, t, oP, oT) {
+    if (t <= st.tB) {
+      const f = t / st.tB;
+      for (let c = 0; c < 3; c++) {
+        oP[c] = st.E[c] + (st.B[c] - st.E[c]) * f;
+        oT[c] = st.d0[c];
+      }
+      return;
+    }
+    const f = (t - st.tB) / (1 - st.tB), m = 1 - f;
+    const b0 = m * m * m, b1 = 3 * m * m * f, b2 = 3 * m * f * f, b3 = f * f * f;
+    const d0 = 3 * m * m, d1 = 6 * m * f, d2 = 3 * f * f;
+    let tl = 0;
+    for (let c = 0; c < 3; c++) {
+      oP[c] = st.B[c] * b0 + st.Q1[c] * b1 + st.Q2[c] * b2 + st.P3[c] * b3;
+      oT[c] = d0 * (st.Q1[c] - st.B[c]) + d1 * (st.Q2[c] - st.Q1[c]) + d2 * (st.P3[c] - st.Q2[c]);
+      tl += oT[c] * oT[c];
+    }
+    tl = 1 / (Math.sqrt(tl) || 1);
+    oT[0] *= tl; oT[1] *= tl; oT[2] *= tl;
+  }
+
+  // Rama prostopadła do stycznej (N, B)
+  const _P = [0, 0, 0], _T = [0, 0, 0], _N = [0, 0, 0], _B = [0, 0, 0];
+  function frameOf(T) {
+    let rx = 0, ry = 0, rz = 1;
+    if (Math.abs(T[2]) > 0.9) { rx = 1; rz = 0; }
+    let nx = T[1] * rz - T[2] * ry, ny = T[2] * rx - T[0] * rz, nz = T[0] * ry - T[1] * rx;
+    const nl = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+    nx *= nl; ny *= nl; nz *= nl;
+    _N[0] = nx; _N[1] = ny; _N[2] = nz;
+    _B[0] = T[1] * nz - T[2] * ny;
+    _B[1] = T[2] * nx - T[0] * nz;
+    _B[2] = T[0] * ny - T[1] * nx;
+  }
+
+  /* =====================================================================
+     4. BUDOWNICZOWIE ŁAT
+     ===================================================================== */
+
+  /* ---- płatek róży ----
+     Profil płatka całkowany wzdłuż v (kąt od osi kwiatu): pąk -> miseczka -> wywinięta warga.
+     Szerokość fizyczna owija się wokół osi (wewnętrzne płatki ciasno, zewnętrzne szeroko). */
+  // Tablice zależne tylko od v (wspólne dla wszystkich płatków) – liczone raz
+  const PT_V = new Float32Array(PV), PT_VM = new Float32Array(PV), PT_C = new Float32Array(PV);
+  const PT_OL = new Float32Array(PV), PT_TC = new Float32Array(PV), PT_EV = new Float32Array(PV);
+  const PT_EU = new Float32Array(PV), PT_OCC = new Float32Array(PV), PT_SPI = new Float32Array(PV);
+  const PT_U = new Float32Array(PU), PT_WAV = new Float32Array(PU);
+  (function () {
+    for (let j = 0; j < PV; j++) {
+      const v = j / (PV - 1), vm = (j - 0.5) / (PV - 1);
+      PT_V[j] = v;
+      PT_VM[j] = vm;
+      const c = smooth(0.38, 1.0, vm);
+      PT_C[j] = c * Math.sqrt(c);
+      if (v < 0.7) PT_OL[j] = 0.3 + 0.7 * Math.sin((v / 0.7) * Math.PI * 0.5);
+      else { const q = (v - 0.7) / 0.3; PT_OL[j] = Math.sqrt(Math.max(0.03, 1 - q * q)); }
+      PT_TC[j] = smooth(0.0, 0.6, v);
+      PT_EV[j] = smooth(0.55, 1.0, v) * 0.8;
+      PT_EU[j] = smooth(0.3, 1.0, v) * 0.35;
+      PT_OCC[j] = 0.42 + 0.58 * smooth(0.0, 0.55, v);
+      PT_SPI[j] = Math.sin(Math.PI * v);
+    }
+    for (let i = 0; i < PU; i++) PT_U[i] = -1 + (2 * i) / (PU - 1);
+  })();
+
+  function buildPetal(p) {
+    const R = p.rose, pt = p.pt;
+    if (R.g <= 0.002) { p.vis = false; return; }
+    p.vis = true;
+    // warstwy otwierają się kolejno od zewnątrz do środka
+    const bq = clamp((R.bt - (1 - pt.rr) * 0.5) / 0.5, 0, 1);
+    const b = 0.5 - 0.5 * Math.cos(Math.PI * bq);
+    const nu = p.nu, nv = p.nv, off = p.off;
+    const L = lerp(pt.Lbud, pt.Lopen, b), dl = L / (nv - 1);
+    const S = R.s * R.g, pal = R.pal, rr = pt.rr;
+    const bs = pal.base, md = pal.mid, ed = pal.edge, sheen = pal.sheen;
+    const P0 = R.P0, A = R.A, ex = R.ex, ez = R.ez;
+    const wAmp = b * 0.009 * (0.3 + rr), cupB = b * pt.cupX;
+    const th0 = pt.th0, cup = pt.cup, thB0 = pt.thB0, thBd = pt.thB1 - pt.thB0, W = pt.W, phi = pt.phi;
+    for (let i = 0; i < nu; i++) PT_WAV[i] = Math.sin(PT_U[i] * 5.3 + pt.ws);
+    for (let i = 0; i < nu; i++) {
+      const u = PT_U[i], u2 = u * u;
+      const curlU = pt.curl * (0.66 + 0.68 * u2);
+      const wav = PT_WAV[i] * wAmp;
+      let rho = pt.r0, yy = pt.y0;
+      for (let j = 0; j < nv; j++) {
+        const v = PT_V[j];
+        if (j > 0) {
+          const vm = PT_VM[j];
+          const thB = thB0 + thBd * vm;
+          const thO = th0 - cup * vm + curlU * PT_C[j];
+          const th = thB + (thO - thB) * b;
+          rho += Math.sin(th) * dl;
+          yy += Math.cos(th) * dl;
+        }
+        const hw = W * PT_OL[j];
+        const rB = rho < 0.004 ? 0.004 : rho;
+        let span = hw / (rB < 0.012 ? 0.012 : rB);
+        if (span > 2.75) span = 2.75;
+        let r = rB + wav * v * v - cupB * u2 * PT_SPI[j];
+        if (r < 0.003) r = 0.003;
+        const a = phi + u * span;
+        const lx = r * Math.cos(a), lz = r * Math.sin(a), ly = yy + 0.075;
+
+        const tc = PT_TC[j];
+        let cr = bs[0] + (md[0] - bs[0]) * tc;
+        let cg = bs[1] + (md[1] - bs[1]) * tc;
+        let cb = bs[2] + (md[2] - bs[2]) * tc;
+        let e = PT_EV[j] + u2 * PT_EU[j];
+        if (e > 1) e = 1;
+        cr += (ed[0] - cr) * e; cg += (ed[1] - cg) * e; cb += (ed[2] - cb) * e;
+        const k = off + j * nu + i, k3 = k * 3;
+        POS[k3] = P0[0] + (ex[0] * lx + A[0] * ly + ez[0] * lz) * S;
+        POS[k3 + 1] = P0[1] + (ex[1] * lx + A[1] * ly + ez[1] * lz) * S;
+        POS[k3 + 2] = P0[2] + (ex[2] * lx + A[2] * ly + ez[2] * lz) * S;
+        COL[k3] = cr; COL[k3 + 1] = cg; COL[k3 + 2] = cb;
+        MAT[k * 2] = pt.occ * PT_OCC[j];
+        MAT[k * 2 + 1] = sheen;
+      }
+    }
+  }
+
+  /* ---- działka kielicha (5 na kwiat) ---- */
+  function buildSepal(p) {
+    const R = p.rose, sp = p.sp;
+    if (R.g <= 0.002) { p.vis = false; return; }
+    p.vis = true;
+    const nu = p.nu, nv = p.nv, off = p.off, S = R.s * R.g, o = R.so;
+    const dl = sp.len / (nv - 1);
+    for (let i = 0; i < nu; i++) {
+      const u = -1 + (2 * i) / (nu - 1);
+      let rho = 0.062, yy = -0.02;
+      for (let j = 0; j < nv; j++) {
+        const v = j / (nv - 1);
+        if (j > 0) {
+          const vm = (j - 0.5) / (nv - 1);
+          const thC = lerp(0.80, -0.25, vm);
+          const thO = lerp(1.45, 2.45, vm) + sp.jit;
+          const th = thC + (thO - thC) * o;
+          rho += Math.sin(th) * dl;
+          yy += Math.cos(th) * dl;
+        }
+        const hw = sp.w * Math.pow(1 - v, 1.1) * (0.5 + 0.5 * smooth(0, 0.22, v));
+        const r = rho < 0.01 ? 0.01 : rho;
+        const a = sp.phi + u * Math.min(hw / r, 1.3);
+        headPut(R, off + j * nu + i, r * Math.cos(a), yy, r * Math.sin(a), S,
+          lerp(0.06, 0.20, v), lerp(0.24, 0.52, v), lerp(0.07, 0.15, v), 0.82, 0.22);
+      }
+    }
+  }
+
+  /* ---- dno kwiatowe (zielona „bańka” pod płatkami) ---- */
+  function buildHip(p) {
+    const R = p.rose;
+    if (R.g <= 0.002) { p.vis = false; return; }
+    p.vis = true;
+    const nu = p.nu, nv = p.nv, off = p.off, S = R.s * R.g;
+    for (let j = 0; j < nv; j++) {
+      const v = j / (nv - 1);
+      const ly = lerp(-0.085, 0.015, v);
+      const rad = 0.021 + 0.042 * Math.sin(Math.PI * 0.6 * v);
+      for (let i = 0; i < nu; i++) {
+        const a = (i / (nu - 1)) * TAU;
+        headPut(R, off + j * nu + i, rad * Math.cos(a), ly, rad * Math.sin(a), S,
+          lerp(0.09, 0.18, v), lerp(0.32, 0.50, v), lerp(0.09, 0.13, v), 0.8, 0.25);
+      }
+    }
+  }
+
+  /* ---- łodyga (rurka rosnąca od dołu) ---- */
+  function buildStem(p) {
+    const R = p.rose, st = R.stem, gs = R.gs;
+    if (gs < 0.004) { p.vis = false; return; }
+    p.vis = true;
+    const nu = p.nu, nv = p.nv, off = p.off;
+    for (let j = 0; j < nv; j++) {
+      const t = gs * j / (nv - 1);
+      stemEval(st, t, _P, _T);
+      frameOf(_T);
+      let rad = lerp(0.030, 0.021, t) * st.w;
+      if (gs < 0.999 && j === nv - 1) rad *= 0.3;
+      const cr = lerp(0.10, 0.20, t), cg = lerp(0.30, 0.50, t), cb = lerp(0.09, 0.14, t);
+      for (let i = 0; i < nu; i++) {
+        const a = (i / (nu - 1)) * TAU, c = Math.cos(a), s = Math.sin(a);
+        putV(off + j * nu + i,
+          _P[0] + (_N[0] * c + _B[0] * s) * rad,
+          _P[1] + (_N[1] * c + _B[1] * s) * rad,
+          _P[2] + (_N[2] * c + _B[2] * s) * rad,
+          cr, cg, cb, 0.85, 0.22);
+      }
+    }
+  }
+
+  /* ---- kolec ---- */
+  function buildThorn(p) {
+    const R = p.rose, th = p.th, gs = R.gs;
+    const tt = R.stem.tB + (1 - R.stem.tB) * th.f;
+    if (gs < tt + 0.01) { p.vis = false; return; }
+    p.vis = true;
+    const k0 = clamp((gs - tt) / 0.06, 0, 1);
+    stemEval(R.stem, tt, _P, _T);
+    frameOf(_T);
+    const ca = Math.cos(th.a), sa = Math.sin(th.a);
+    const dx = _N[0] * ca + _B[0] * sa, dy = _N[1] * ca + _B[1] * sa, dz = _N[2] * ca + _B[2] * sa;
+    const rad = lerp(0.030, 0.021, tt) * R.stem.w;
+    const bx = _P[0] + dx * rad * 0.6, by = _P[1] + dy * rad * 0.6, bz = _P[2] + dz * rad * 0.6;
+    const len = (rad * 0.4 + 0.034 * th.sz) * k0;
+    const tx = bx + (dx * 0.86 - _T[0] * 0.5) * len;
+    const ty = by + (dy * 0.86 - _T[1] * 0.5) * len;
+    const tz = bz + (dz * 0.86 - _T[2] * 0.5) * len;
+    const ax = V.norm([tx - bx, ty - by, tz - bz]);
+    let e1 = V.cross(ax, _T);
+    if (V.len(e1) < 1e-4) e1 = V.cross(ax, [1, 0, 0]);
+    e1 = V.norm(e1);
+    const e2 = V.cross(ax, e1);
+    const br = 0.011 * th.sz * k0;
+    const nu = p.nu, off = p.off;
+    for (let i = 0; i < nu; i++) {
+      const a = (i / (nu - 1)) * TAU, c = Math.cos(a), s = Math.sin(a);
+      putV(off + i, bx + (e1[0] * c + e2[0] * s) * br, by + (e1[1] * c + e2[1] * s) * br, bz + (e1[2] * c + e2[2] * s) * br,
+        0.30, 0.30, 0.10, 0.85, 0.2);
+      putV(off + nu + i, tx, ty, tz, 0.52, 0.22, 0.10, 0.9, 0.2);
+    }
+  }
+
+  /* ---- liście różane (ogonek + 3/5 ząbkowanych listków) ---- */
+  function leafGrow(lf, T) { return clamp((T - lf.t0) / 0.85, 0, 1); }
+  function leafletBase(lf, f, grow, out) {
+    const L = lf.lp * grow;
+    for (let c = 0; c < 3; c++) out[c] = lf.P[c] + lf.D[c] * L * f - lf.N[c] * 0.22 * L * f * f;
+  }
+  const _Q = [0, 0, 0];
+
+  function buildPetiole(p, T) {
+    const lf = p.leaf, lu = leafGrow(lf, T);
+    if (lu <= 0) { p.vis = false; return; }
+    p.vis = true;
+    const grow = easeOutCubic(lu);
+    const nu = p.nu, nv = p.nv, off = p.off;
+    for (let j = 0; j < nv; j++) {
+      const f = j / (nv - 1);
+      leafletBase(lf, f, grow, _Q);
+      const rad = 0.0075 * lf.sc * (1 - 0.4 * f);
+      for (let i = 0; i < nu; i++) {
+        const a = (i / (nu - 1)) * TAU, c = Math.cos(a), s = Math.sin(a);
+        putV(off + j * nu + i,
+          _Q[0] + (lf.S[0] * c + lf.N[0] * s) * rad,
+          _Q[1] + (lf.S[1] * c + lf.N[1] * s) * rad,
+          _Q[2] + (lf.S[2] * c + lf.N[2] * s) * rad,
+          0.14, 0.40, 0.12, 0.85, 0.2);
+      }
+    }
+  }
+
+  function buildLeaflet(p, T) {
+    const lf = p.leaf, d = p.def, lu = leafGrow(lf, T);
+    if (lu <= 0) { p.vis = false; return; }
+    p.vis = true;
+    const grow = easeOutCubic(lu);
+    const sc = lf.sc * (0.1 + 0.9 * grow);
+    const fold = lerp(1.6, 0.32, easeInOutCubic(lu));
+    leafletBase(lf, d.f, grow, _Q);
+    const red = (1 - lu) * 0.55;
+    const nu = p.nu, nv = p.nv, off = p.off, mid = (nu - 1) >> 1;
+    const Dl = d.Dl, Sl = d.Sl, Nl = d.Nl, len = d.len, wl = d.w;
+    for (let j = 0; j < nv; j++) {
+      const v = j / (nv - 1);
+      const tooth = (j % 2 === 1 && j < nv - 1) ? 0.84 : 1.0;   // ząbkowany brzeg
+      const hw = wl * Math.pow(Math.sin(Math.PI * (0.03 + 0.94 * v)), 0.75) * tooth;
+      const along = v * len;
+      const arch = len * (0.10 * Math.sin(Math.PI * v) - 0.15 * v * v);
+      let gr = lerp(GREEN_D[0], GREEN_M[0], smooth(0, 0.7, v)) * lf.tone;
+      let gg = lerp(GREEN_D[1], GREEN_M[1], smooth(0, 0.7, v)) * lf.tone;
+      let gb = lerp(GREEN_D[2], GREEN_M[2], smooth(0, 0.7, v)) * lf.tone;
+      for (let i = 0; i < nu; i++) {
+        const u = -1 + (2 * i) / (nu - 1), au = Math.abs(u);
+        const side = u * hw;
+        const lift = fold * au * hw * 0.8 + arch;
+        let r = gr, g = gg, b = gb;
+        if (i === mid) { r = lerp(r, GREEN_L[0], 0.55); g = lerp(g, GREEN_L[1], 0.55); b = lerp(b, GREEN_L[2], 0.55); }
+        else if (au > 0.99) { r *= 0.8; g *= 0.85; b *= 0.8; }
+        r = lerp(r, 0.50, red); g = lerp(g, 0.14, red); b = lerp(b, 0.08, red);
+        putV(off + j * nu + i,
+          _Q[0] + (Dl[0] * along + Sl[0] * side + Nl[0] * lift) * sc,
+          _Q[1] + (Dl[1] * along + Sl[1] * side + Nl[1] * lift) * sc,
+          _Q[2] + (Dl[2] * along + Sl[2] * side + Nl[2] * lift) * sc,
+          r, g, b, 0.86, 0.28);
+      }
+    }
+  }
+
+  /* ---- satynowa wstążka z kokardą wiążąca bukiet ---- */
+  const RIB = { A: [0, 1, 0], e1: [1, 0, 0], e2: [0, 0, 1], front: [0, 0, 1], right: [1, 0, 0], rad: 0.088 };
+
+  function buildBand(p, T) {
+    const k0 = easeOutBack((T - 0.35) / 0.7);
+    if (k0 <= 0.01) { p.vis = false; return; }
+    p.vis = true;
+    const nu = p.nu, nv = p.nv, off = p.off;
+    for (let j = 0; j < nv; j++) {
+      const v = j / (nv - 1);
+      const h = lerp(-0.07, 0.07, v);
+      const rad = RIB.rad * k0 * (1 + 0.07 * Math.sin(Math.PI * v));
+      const edge = (j === 0 || j === nv - 1) ? 0.72 : 1.0;
+      for (let i = 0; i < nu; i++) {
+        const a = (i / (nu - 1)) * TAU, c = Math.cos(a), s = Math.sin(a);
+        putV(off + j * nu + i,
+          BIND[0] + RIB.A[0] * h + (RIB.e1[0] * c + RIB.e2[0] * s) * rad,
+          BIND[1] + RIB.A[1] * h + (RIB.e1[1] * c + RIB.e2[1] * s) * rad,
+          BIND[2] + RIB.A[2] * h + (RIB.e1[2] * c + RIB.e2[2] * s) * rad,
+          RIBBON[0] * edge, RIBBON[1] * edge, RIBBON[2] * edge, 0.9, 0.55);
+      }
+    }
+  }
+
+  // środek kokardy (węzeł)
+  function knotCenter(k, out) {
+    const F = RIB.front;
+    for (let c = 0; c < 3; c++) out[c] = BIND[c] + F[c] * (RIB.rad + 0.018) * k;
+  }
+
+  function buildKnot(p, T) {
+    const k0 = easeOutBack((T - 0.7) / 0.7);
+    if (k0 <= 0.01) { p.vis = false; return; }
+    p.vis = true;
+    knotCenter(1, _Q);
+    const Rt = RIB.right, A = RIB.A, F = RIB.front;
+    const nu = p.nu, nv = p.nv, off = p.off;
+    for (let j = 0; j < nv; j++) {
+      const v = j / (nv - 1);
+      const along = lerp(-0.028, 0.028, v) * k0;
+      for (let i = 0; i < nu; i++) {
+        const a = (i / (nu - 1)) * TAU, c = Math.cos(a), s = Math.sin(a);
+        const r = 0.03 * k0 * (1 + 0.15 * Math.sin(Math.PI * v));
+        putV(off + j * nu + i,
+          _Q[0] + Rt[0] * along + (A[0] * c + F[0] * s) * r,
+          _Q[1] + Rt[1] * along + (A[1] * c + F[1] * s) * r,
+          _Q[2] + Rt[2] * along + (A[2] * c + F[2] * s) * r,
+          RIBBON[0] * 0.9, RIBBON[1] * 0.9, RIBBON[2] * 0.9, 0.95, 0.55);
+      }
+    }
+  }
+
+  // pętla kokardy: płaska wstęga w płaszczyźnie czołowej, ściśnięta przy węźle
+  function buildLoop(p, T) {
+    const k0 = easeOutBack((T - 0.8) / 0.8);
+    if (k0 <= 0.01) { p.vis = false; return; }
+    p.vis = true;
+    knotCenter(1, _Q);
+    const side = p.side, Rt = RIB.right, A = RIB.A, F = RIB.front;
+    const Lx = 0.22 * k0, Ly = 0.15 * k0, W = 0.028 * k0;
+    const nu = p.nu, nv = p.nv, off = p.off;
+    for (let j = 0; j < nv; j++) {
+      const v = j / (nv - 1), ph = v * TAU;
+      const ox = side * Lx * (1 - Math.cos(ph)) * 0.5;
+      const oy = Ly * Math.sin(ph) * 0.5 + 0.02 * k0 * (1 - Math.cos(ph)) * 0.5;
+      const of = 0.035 * k0 * Math.sin(ph * 0.5);
+      const tx = side * Lx * Math.sin(ph) * 0.5, ty = Ly * Math.cos(ph) * 0.5, tf = 0.0175 * k0 * Math.cos(ph * 0.5);
+      // wektor szerokości = styczna × front
+      let wx = (Rt[0] * tx + A[0] * ty + F[0] * tf), wy = (Rt[1] * tx + A[1] * ty + F[1] * tf), wz = (Rt[2] * tx + A[2] * ty + F[2] * tf);
+      let cx = wy * F[2] - wz * F[1], cy = wz * F[0] - wx * F[2], cz = wx * F[1] - wy * F[0];
+      const cl = 1 / (Math.sqrt(cx * cx + cy * cy + cz * cz) || 1);
+      cx *= cl; cy *= cl; cz *= cl;
+      const hw = W * (0.35 + 0.65 * Math.sin(ph * 0.5));
+      const shade = 0.8 + 0.2 * Math.sin(ph * 0.5);
+      const bx = _Q[0] + Rt[0] * ox + A[0] * oy + F[0] * of;
+      const by = _Q[1] + Rt[1] * ox + A[1] * oy + F[1] * of;
+      const bz = _Q[2] + Rt[2] * ox + A[2] * oy + F[2] * of;
+      for (let i = 0; i < nu; i++) {
+        const u = -1 + (2 * i) / (nu - 1);
+        putV(off + j * nu + i, bx + cx * u * hw, by + cy * u * hw, bz + cz * u * hw,
+          RIBBON[0] * shade, RIBBON[1] * shade, RIBBON[2] * shade, 0.92, 0.55);
+      }
+    }
+  }
+
+  // opadające końce wstążki
+  function buildTail(p, T) {
+    const k0 = easeOutCubic((T - 0.9) / 1.1);
+    if (k0 <= 0.01) { p.vis = false; return; }
+    p.vis = true;
+    knotCenter(1, _Q);
+    const side = p.side, nu = p.nu, nv = p.nv, off = p.off;
+    const F = RIB.front, Rt = RIB.right, A = RIB.A;
+    for (let j = 0; j < nv; j++) {
+      const v = j / (nv - 1);
+      const along = v * 0.24 * k0;
+      const wave = 0.022 * Math.sin(v * 6.5 + side * 1.3);
+      const ox = side * (0.02 + 0.07 * v * k0) + wave * side * 0.6;
+      const of = 0.015 + 0.035 * Math.sin(v * 3.1);
+      const cx = _Q[0] + Rt[0] * ox + F[0] * of - A[0] * (0.02 + along);
+      const cy = _Q[1] + Rt[1] * ox + F[1] * of - A[1] * (0.02 + along);
+      const cz = _Q[2] + Rt[2] * ox + F[2] * of - A[2] * (0.02 + along);
+      const tw = side * (0.25 + v * 0.9);
+      const wx = Rt[0] * Math.cos(tw) + F[0] * Math.sin(tw);
+      const wy = Rt[1] * Math.cos(tw) + F[1] * Math.sin(tw);
+      const wz = Rt[2] * Math.cos(tw) + F[2] * Math.sin(tw);
+      const shade = 0.82 + 0.18 * Math.cos(v * 8 + side);
+      const w = 0.030 * (1 - 0.15 * v) * k0;
+      for (let i = 0; i < nu; i++) {
+        const u = -1 + (2 * i) / (nu - 1);
+        // jaskółcze wcięcie na końcu
+        const cut = j === nv - 1 ? 0.05 * (1 - Math.abs(u)) * k0 : 0;
+        putV(off + j * nu + i,
+          cx + wx * u * w + A[0] * cut, cy + wy * u * w + A[1] * cut, cz + wz * u * w + A[2] * cut,
+          RIBBON[0] * shade, RIBBON[1] * shade, RIBBON[2] * shade, 0.9, 0.55);
+      }
+    }
+  }
+
+  /* =====================================================================
+     5. BUDOWA SCENY
+     ===================================================================== */
+  const roses = [];
+  const leaves = [];
+
+  function refreshLeafTiming() {
+    for (let i = 0; i < leaves.length; i++) {
+      const lf = leaves[i];
+      if (!lf.R) continue;                       // liście „wolne” mają stały czas rozwinięcia
+      const st = lf.R.stem;
+      lf.t0 = lf.R.stemStart + lf.R.stemDur * invEaseOutCubic(st.tB + (1 - st.tB) * lf.f);
+    }
+  }
+  function setAllStems(extra) {
+    for (let i = 0; i < roses.length; i++) setStemLow(roses[i].stem, extra);
+    refreshLeafTiming();
+  }
+
+  // Liść złożony (ogonek + 3 lub 5 ząbkowanych listków) zaczepiony w punkcie P,
+  // skierowany wzdłuż D, z blaszką zwróconą w stronę N.
+  function addCompoundLeaf(lf, n, rnd) {
+    leaves.push(lf);
+    const D = lf.D, S = lf.S, N = lf.N;
+    const pet = addPatch('petiole', 5, 5, true, buildPetiole);
+    pet.leaf = lf;
+    const defs = [{ f: 1.0, ang: 0, len: 0.175, w: 0.068 }];
+    defs.push({ f: 0.58, ang: 1.0, len: 0.145, w: 0.058 }, { f: 0.58, ang: -1.0, len: 0.145, w: 0.058 });
+    if (n >= 5) defs.push({ f: 0.16, ang: 1.22, len: 0.115, w: 0.046 }, { f: 0.16, ang: -1.22, len: 0.115, w: 0.046 });
+    defs.forEach(function (d) {
+      const ang = d.ang + (rnd() - 0.5) * 0.25;
+      let Dl = V.add(V.add(V.mul(D, Math.cos(ang)), V.mul(S, Math.sin(ang))), V.mul(N, -0.12));
+      Dl = V.norm(Dl);
+      const Sl = V.norm(V.cross(N, Dl));
+      const Nl = V.cross(Dl, Sl);
+      const k = 0.92 + rnd() * 0.16;
+      const p = addPatch('leaflet', 7, 15, false, buildLeaflet);
+      p.leaf = lf;
+      p.def = { f: d.f, len: d.len * k, w: d.w * k, Dl: Dl, Sl: Sl, Nl: Nl };
+    });
+  }
+
+  // liść na łodydze róży, skierowany od osi bukietu na zewnątrz
+  function makeStemLeaf(R, f, sideAng, n, sc, rnd) {
+    const st = R.stem;
+    const t = st.tB + (1 - st.tB) * f;
+    const P = [0, 0, 0], T = [0, 0, 0];
+    stemEval(st, t, P, T);
+    let out = V.norm([R.C[0] - DOME_C[0], 0, R.C[2] - DOME_C[2]]);
+    out = V.add(out, [0, 0.3, 0]);
+    let D = V.norm(V.sub(out, V.mul(T, V.dot(out, T))));
+    const TxD = V.cross(T, D);
+    D = V.norm(V.add(V.mul(D, Math.cos(sideAng)), V.mul(TxD, Math.sin(sideAng))));
+    let N = V.sub([0, 1, 0], V.mul(D, D[1]));
+    N = V.norm(V.add(N, V.mul(V.norm([D[0], 0, D[2]]), 0.4)));
+    const S = V.norm(V.cross(N, D));
+    N = V.cross(D, S);
+    addCompoundLeaf({ R: R, f: f, P: P, D: D, S: S, N: N, sc: sc, lp: 0.13 * sc, t0: 0, tone: 0.85 + rnd() * 0.3 }, n, rnd);
+  }
+
+  // liść „wolny” – zieleń wsunięta między róże lub kołnierz pod kopułą
+  function makeFreeLeaf(P, D, radial, sc, n, petK, t0, rnd) {
+    let N = V.sub(radial, V.mul(D, V.dot(radial, D)));
+    if (V.len(N) < 1e-3) N = V.cross(D, [0, 1, 0]);
+    N = V.norm(N);
+    const S = V.norm(V.cross(N, D));
+    N = V.cross(D, S);
+    addCompoundLeaf({ R: null, f: 0, P: P, D: D, S: S, N: N, sc: sc, lp: 0.13 * sc * petK, t0: t0, tone: 0.85 + rnd() * 0.3 }, n, rnd);
+  }
+
+  function sphereDir(polar, az) {
+    return [Math.sin(polar) * Math.cos(az), Math.cos(polar), Math.sin(polar) * Math.sin(az)];
+  }
+
+  // Rozmieszczenie róż na kopule + krótka „relaksacja”, żeby róże przylegały, ale się nie przenikały
+  function domeLayout() {
+    const rnd = rng(20261123);
+    const list = [];
+    list.push({ polar: 5 * DEG, az: rnd() * TAU, s: 1.08, pal: 'crimson', fixed: true, ring: 0 });
+    // górny pierścień: 5 róż (piąta domyka luki między pozostałymi)
+    const r1 = ['blush', 'cream', 'burgundy', 'blush', 'peach'];
+    for (let k = 0; k < 5; k++) {
+      list.push({ polar: (46 + (rnd() - 0.5) * 6) * DEG, az: (40 + 72 * k + (rnd() - 0.5) * 12) * DEG,
+                  s: 1.0 + rnd() * 0.08, pal: r1[k], ring: 1 });
+    }
+    const r2 = ['crimson', 'peach', 'cream', 'crimson', 'blush', 'burgundy'];
+    for (let k = 0; k < 6; k++) {
+      list.push({ polar: (80 + (rnd() - 0.5) * 8) * DEG, az: (12 + 60 * k + (rnd() - 0.5) * 14) * DEG,
+                  s: 0.96 + rnd() * 0.1, pal: r2[k], ring: 2 });
+    }
+    const n = list.length;
+    const dirs = list.map(function (o) { return sphereDir(o.polar, o.az); });
+    const minY = Math.cos(83 * DEG), maxH = Math.sin(83 * DEG);
+    for (let it = 0; it < 90; it++) {
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          const d = V.sub(dirs[i], dirs[j]);
+          const dist = V.len(d) * DOME_R;
+          const want = 0.40 * (list[i].s + list[j].s);
+          if (dist < want) {
+            const push = ((want - dist) / DOME_R) * 0.22;
+            const nd = V.norm(d);
+            if (!list[i].fixed) dirs[i] = V.add(dirs[i], V.mul(nd, push));
+            if (!list[j].fixed) dirs[j] = V.sub(dirs[j], V.mul(nd, push));
+          }
+        }
+      }
+      for (let i = 0; i < n; i++) {
+        let v = V.norm(dirs[i]);
+        if (v[1] < minY) {
+          const h = Math.sqrt(v[0] * v[0] + v[2] * v[2]) || 1;
+          v = [v[0] / h * maxH, minY, v[2] / h * maxH];
+        }
+        dirs[i] = v;
+      }
+    }
+    // po rozsunięciu róże są lekko powiększane, żeby ciasno do siebie przylegały
+    return list.map(function (o, i) { return { dir: dirs[i], s: o.s * (o.ring === 2 ? 1.2 : 1.16), pal: o.pal, ring: o.ring }; });
+  }
+
+  function createScene() {
+    patches.length = 0;
+    roses.length = 0;
+    leaves.length = 0;
+    NV = 0;
+    const layout = domeLayout();
+    layout.forEach(function (L, idx) {
+      const rnd = rng(7919 + idx * 104729);
+      const dir = L.dir;
+      const C = V.add(DOME_C, V.mul(dir, DOME_R));
+      const s = L.s;
+      const bp = PAL[L.pal];
+      const tint = 0.95 + rnd() * 0.08;
+      const pal = {
+        base: bp.base.map(function (c) { return c * tint; }),
+        mid: bp.mid.map(function (c) { return Math.min(1, c * tint); }),
+        edge: bp.edge.slice(),
+        sheen: bp.sheen
+      };
+      // oś kwiatu: promieniście na zewnątrz kopuły, lekko ku górze
+      const A = V.norm(V.add(dir, [(rnd() - 0.5) * 0.12, 0.16, (rnd() - 0.5) * 0.12]));
+      const ref = Math.abs(A[2]) < 0.85 ? [0, 0, 1] : [1, 0, 0];
+      const ex = V.norm(V.cross(A, ref));
+      const ez = V.cross(ex, A);
+      const P0 = V.sub(C, V.mul(A, 0.075 * s));
+      const R = { idx: idx, ring: L.ring, C: C, A: A, ex: ex, ez: ez, s: s, pal: pal, P0: P0, rnd: rnd,
+                  spin: rnd() * TAU, gs: 0, g: 0, bt: 0, so: 0 };
+      R.stem = makeStemCurve(R, rnd);
+      roses.push(R);
+    });
+
+    // harmonogram: łodygi -> pąki -> rozkwit
+    let maxLen = 0;
+    roses.forEach(function (R) { maxLen = Math.max(maxLen, R.stem.len); });
+    roses.forEach(function (R) {
+      const rnd = R.rnd;
+      R.stemStart = 0.05 + rnd() * 0.22;
+      R.stemDur = 1.35 + 0.55 * (R.stem.len / maxLen);
+      R.budStart = R.stemStart + R.stemDur - 0.15;
+      R.budDur = 0.9;
+      R.bloomStart = R.budStart + R.budDur - 0.1 + rnd() * 0.25;
+      R.bloomDur = 3.2;
+    });
+
+    // łaty róż
+    roses.forEach(function (R) {
+      const rnd = R.rnd;
+      addPatch('stem', 9, 28, true, buildStem).rose = R;
+      const nThorns = 3 + (rnd() < 0.5 ? 1 : 0);
+      for (let k = 0; k < nThorns; k++) {
+        const p = addPatch('thorn', 6, 2, true, buildThorn);
+        p.rose = R;
+        p.th = { f: 0.08 + 0.75 * (k + rnd() * 0.7) / nThorns, a: rnd() * TAU, sz: 0.8 + rnd() * 0.4 };
+      }
+      addPatch('hip', 11, 6, true, buildHip).rose = R;
+      for (let k = 0; k < 5; k++) {
+        const p = addPatch('sepal', 5, 9, false, buildSepal);
+        p.rose = R;
+        p.sp = { phi: R.spin + 0.31 + k * TAU / 5 + (rnd() - 0.5) * 0.2, len: 0.25 + rnd() * 0.05, w: 0.034, jit: (rnd() - 0.5) * 0.3 };
+      }
+      for (let k = 0; k < NPET; k++) {
+        const r = k / (NPET - 1);
+        const layer = Math.min(5, Math.floor(r * 6));           // 6 koncentrycznych warstw
+        const rr = lerp(r, (layer + 0.5) / 6, 0.5);
+        const j0 = rnd(), j1 = rnd(), j2 = rnd(), j3 = rnd(), j4 = rnd();
+        const p = addPatch('petal', PU, PV, false, buildPetal);
+        p.rose = R;
+        p.pt = {
+          rr: rr,
+          phi: R.spin + k * GOLDEN,
+          Lopen: lerp(0.15, 0.40, Math.pow(rr, 0.8)) * (0.93 + 0.14 * j0),
+          Lbud: 0.46 * lerp(0.80, 1.0, rr),
+          W: lerp(0.06, 0.185, Math.pow(rr, 0.85)) * (0.9 + 0.2 * j1),
+          r0: lerp(0.010, 0.075, rr),
+          y0: lerp(0.035, 0.0, rr),
+          thB0: lerp(0.40, 0.76, rr),
+          thB1: lerp(-0.60, -0.95, rr),
+          th0: lerp(0.08, 1.30, Math.pow(rr, 1.6)) + (j2 - 0.5) * 0.14,
+          cup: lerp(0.30, 0.55, rr),
+          curl: lerp(0.22, 1.55, smooth(0.12, 0.75, rr)) * (0.82 + 0.36 * j3),
+          cupX: 0.035 * rr,
+          ws: j4 * TAU,
+          occ: lerp(0.42, 1.0, smooth(0.0, 0.85, rr))
+        };
+      }
+      // liście na łodygach róż z dolnego pierścienia (widoczne pod kopułą)
+      if (R.ring === 2) {
+        makeStemLeaf(R, 0.30 + rnd() * 0.16, (rnd() < 0.5 ? -1 : 1) * (0.3 + rnd() * 0.6), 3, 0.9 + rnd() * 0.2, rnd);
+      }
+    });
+
+    const lrnd = rng(5150);
+    const dirsR = roses.map(function (R) { return V.norm(V.sub(R.C, DOME_C)); });
+
+    // zieleń wsunięta w szczeliny między różami (wybierana automatycznie z równomiernej siatki punktów)
+    const cand = [];
+    const NC = 220;
+    for (let i = 0; i < NC; i++) {
+      const y = 1 - (i + 0.5) / NC * 2;
+      const r = Math.sqrt(1 - y * y), th = i * 2.399963;
+      const pol = Math.acos(y);
+      if (pol < 18 * DEG || pol > 92 * DEG) continue;
+      const d = [r * Math.cos(th), y, r * Math.sin(th)];
+      let clear = 1e9;
+      for (let k = 0; k < roses.length; k++) {
+        const c = V.len(V.sub(d, dirsR[k])) * DOME_R - 0.36 * roses[k].s;
+        if (c < clear) clear = c;
+      }
+      cand.push({ d: d, clear: clear });
+    }
+    cand.sort(function (a, b) { return b.clear - a.clear; });
+    const picked = [];
+    for (let i = 0; i < cand.length && picked.length < 16; i++) {
+      const c = cand[i];
+      if (c.clear < -0.06) break;
+      let ok = true;
+      for (let k = 0; k < picked.length; k++) if (V.len(V.sub(c.d, picked[k])) * DOME_R < 0.36) { ok = false; break; }
+      if (ok) picked.push(c.d);
+    }
+    picked.forEach(function (d) {
+      const P = V.add(DOME_C, V.mul(d, DOME_R * 0.84));
+      let td = V.sub([0, -1, 0], V.mul(d, d[1]));
+      if (V.len(td) < 1e-3) td = [1, 0, 0];
+      td = V.norm(td);
+      const ts = V.cross(d, td);
+      const beta = (lrnd() - 0.5) * 2.4;
+      const tan = V.norm(V.add(V.mul(td, Math.cos(beta)), V.mul(ts, Math.sin(beta))));
+      const D = V.norm(V.add(V.mul(d, 0.55), V.mul(tan, 0.85)));
+      const t0 = 1.5 + (1 - smooth(0, 1, d[1])) * 0.2 + lrnd() * 0.5;
+      makeFreeLeaf(P, D, d, 1.15 + lrnd() * 0.25, 5, 1.5, t0, lrnd);
+    });
+
+    // kołnierz z dużych liści pod kopułą – zielona kryza dookoła bukietu
+    const NCOL = 11;
+    for (let k = 0; k < NCOL; k++) {
+      const az = (k / NCOL) * TAU + (lrnd() - 0.5) * 0.3;
+      const pol = (98 + (lrnd() - 0.5) * 10) * DEG;
+      const d = sphereDir(pol, az);
+      const P = V.add(DOME_C, V.mul(d, DOME_R * 0.72));
+      const h = V.norm([d[0], 0, d[2]]);
+      const D = V.norm(V.add(V.mul(h, 0.82), [0, -0.42 - lrnd() * 0.15, 0]));
+      const t0 = 1.0 + lrnd() * 0.5;
+      makeFreeLeaf(P, D, V.norm(V.add(h, [0, 0.9, 0])), 1.5 + lrnd() * 0.3, 5, 1.7, t0, lrnd);
+    }
+
+    // wstążka z małą kokardą
+    let a = [0, 0, 0];
+    roses.forEach(function (R) { a = V.add(a, R.stem.d0); });
+    RIB.A = V.norm(a);
+    RIB.e1 = V.norm(V.cross(RIB.A, [0, 0, 1]));
+    RIB.e2 = V.cross(RIB.e1, RIB.A);
+    RIB.front = V.norm(V.sub([0, 0, 1], V.mul(RIB.A, RIB.A[2])));
+    RIB.right = V.norm(V.cross(RIB.A, RIB.front));
+    addPatch('band', 19, 5, true, buildBand);
+    addPatch('knot', 9, 3, true, buildKnot);
+    addPatch('loop', 3, 22, false, buildLoop).side = 1;
+    addPatch('loop', 3, 22, false, buildLoop).side = -1;
+    addPatch('tail', 3, 14, false, buildTail).side = 1;
+    addPatch('tail', 3, 14, false, buildTail).side = -1;
+
+    POS = new Float32Array(NV * 3);
+    NRM = new Float32Array(NV * 3);
+    COL = new Float32Array(NV * 3);
+    MAT = new Float32Array(NV * 2);
+    SX = new Float32Array(NV); SY = new Float32Array(NV); SZ = new Float32Array(NV);
+    SI = new Float32Array(NV); CR = new Float32Array(NV); CG = new Float32Array(NV); CB = new Float32Array(NV);
+  }
+
+  let END_T = 0;
+  function computeEnd() {
+    END_T = 0;
+    roses.forEach(function (R) { END_T = Math.max(END_T, R.bloomStart + R.bloomDur); });
+  }
+
+  function updateRoseStates(T) {
+    for (let i = 0; i < roses.length; i++) {
+      const R = roses[i];
+      R.gs = easeOutCubic((T - R.stemStart) / R.stemDur);
+      R.g = T < R.budStart ? 0 : easeOutBack((T - R.budStart) / R.budDur);
+      R.bt = clamp((T - R.bloomStart) / R.bloomDur, 0, 1);
+      R.so = easeInOutCubic(R.bt / 0.35);
+    }
+  }
+
+  function buildScene(T) {
+    updateRoseStates(T);
+    for (let i = 0; i < patches.length; i++) patches[i].build(patches[i], T);
+    computeNormals();
+  }
+
+  function computeNormals() {
+    for (let pi = 0; pi < patches.length; pi++) {
+      const p = patches[pi];
+      if (!p.vis) continue;
+      const nu = p.nu, nv = p.nv, off = p.off, wrap = p.wrap;
+      for (let j = 0; j < nv; j++) {
+        const jd = j > 0 ? j - 1 : 0, ju = j < nv - 1 ? j + 1 : nv - 1;
+        for (let i = 0; i < nu; i++) {
+          let il, ir;
+          if (wrap) { il = i > 0 ? i - 1 : nu - 2; ir = i < nu - 1 ? i + 1 : 1; }
+          else { il = i > 0 ? i - 1 : 0; ir = i < nu - 1 ? i + 1 : nu - 1; }
+          const a = (off + j * nu + ir) * 3, b = (off + j * nu + il) * 3;
+          const c = (off + ju * nu + i) * 3, d = (off + jd * nu + i) * 3;
+          const ux = POS[a] - POS[b], uy = POS[a + 1] - POS[b + 1], uz = POS[a + 2] - POS[b + 2];
+          const vx = POS[c] - POS[d], vy = POS[c + 1] - POS[d + 1], vz = POS[c + 2] - POS[d + 2];
+          let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+          const l = Math.sqrt(nx * nx + ny * ny + nz * nz);
+          const k3 = (off + j * nu + i) * 3;
+          if (l < 1e-14) {
+            if (j > 0) {
+              const q = (off + (j - 1) * nu + i) * 3;
+              NRM[k3] = NRM[q]; NRM[k3 + 1] = NRM[q + 1]; NRM[k3 + 2] = NRM[q + 2];
+            } else { NRM[k3] = 0; NRM[k3 + 1] = 1; NRM[k3 + 2] = 0; }
+            continue;
+          }
+          NRM[k3] = nx / l; NRM[k3 + 1] = ny / l; NRM[k3 + 2] = nz / l;
+        }
+      }
+    }
+  }
+
+  /* =====================================================================
+     6. EKRAN, SIATKA ASCII, GLIFY
+     ===================================================================== */
+  const stage = document.getElementById('stage');
+  const canvas = document.getElementById('screen');
+  const vctx = canvas.getContext('2d', { alpha: false });
+  const glowA = document.getElementById('glowA');
+  const glowB = document.getElementById('glowB');
+  const gA = glowA.getContext('2d');
+  const gB = glowB.getContext('2d');
+  const hud = document.getElementById('hud');
+  const msgEl = document.getElementById('msgText');
+  const footer = document.getElementById('dedication');
+
+  let VW = 0, VH = 0, DPR = 1;
+  let COLS = 0, ROWS = 0, GW = 0, GH = 0, CW = 0, CH = 0, cellCssW = 4, cellCssH = 5.2;
+  let ZB, IB, RB, GB, BB, IDB, FL, SB;
+  let img = null, buf32 = null, gimg = null, gbuf32 = null;
+  let glyphOff = [], glyphA = [];
+  let sparkOff = [], sparkA = [];
+  let CXc = 0, CYm = 0, PYm = 0, SCX = 1, SCY = 1;
+  let prevBox = [0, 0, -1, -1];
+  let PIV = [0, 0.4, 0.3];
+  let BOUNDS = { maxX: 1.6, fitX: 1.6, minY: -1.4, maxY: 2.0 };
+  let FOG_R = 1.6;
+
+  function resize() {
+    VW = Math.max(1, window.innerWidth);
+    VH = Math.max(1, window.innerHeight);
+    // gęstość pikseli (z limitem ~6 Mpx bufora, żeby duże ekrany Retina/5K nie dławiły się)
+    DPR = Math.min(window.devicePixelRatio || 1, 3, Math.max(1, Math.sqrt(6e6 / (VW * VH))));
+
+    // Drobna siatka znaków: 4 × 5.2 px (CSS), większa tylko gdy ekran ma mało pikseli fizycznych
+    const cw = Math.max(4, 6 / DPR, VW / 320) * cellScale;
+    GW = Math.max(4, Math.round(cw * DPR));
+    GH = Math.max(5, Math.round(cw * 1.3 * DPR));
+    cellCssW = GW / DPR;
+    cellCssH = GH / DPR;
+    COLS = Math.max(10, Math.floor(VW / cellCssW));
+    ROWS = Math.max(10, Math.floor(VH / cellCssH));
+    CW = COLS * GW;
+    CH = ROWS * GH;
+
+    canvas.width = CW; canvas.height = CH;
+    canvas.style.width = (CW / DPR) + 'px';
+    canvas.style.height = (CH / DPR) + 'px';
+    canvas.style.left = ((VW - CW / DPR) / 2) + 'px';
+    canvas.style.top = ((VH - CH / DPR) / 2) + 'px';
+
+    glowA.width = COLS; glowA.height = ROWS;
+    glowB.width = Math.max(1, Math.round(COLS / 2)); glowB.height = Math.max(1, Math.round(ROWS / 2));
+    [glowA, glowB].forEach(function (c) {
+      c.style.width = canvas.style.width;
+      c.style.height = canvas.style.height;
+      c.style.left = canvas.style.left;
+      c.style.top = canvas.style.top;
+    });
+    gB.imageSmoothingEnabled = true;
+    gimg = gA.createImageData(COLS, ROWS);
+    gbuf32 = new Uint32Array(gimg.data.buffer);
+
+    const n = COLS * ROWS;
+    ZB = new Float32Array(n); IB = new Float32Array(n);
+    RB = new Float32Array(n); GB = new Float32Array(n); BB = new Float32Array(n);
+    IDB = new Uint16Array(n); FL = new Uint8Array(n); SB = new Float32Array(n);
+
+    img = vctx.createImageData(CW, CH);
+    buf32 = new Uint32Array(img.data.buffer);
+    buf32.fill(BG32);
+    vctx.putImageData(img, 0, 0);
+    prevBox = [0, 0, -1, -1];
+
+    buildGlyphs();
+    adaptStems();
+    fit();
+  }
+
+  function buildGlyphs() {
+    const c = document.createElement('canvas');
+    c.width = GW; c.height = GH;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    const fs = Math.min(GW / 0.6, GH * 1.06);
+    g.font = (GW >= 9 ? 'bold ' : '') + fs.toFixed(2) + 'px ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", "Courier New", monospace';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = '#fff';
+    glyphOff = []; glyphA = [];
+    sparkOff = []; sparkA = [];
+    const ALL = RAMP + SPARK_CHARS;
+    for (let k = 0; k < ALL.length; k++) {
+      g.clearRect(0, 0, GW, GH);
+      g.fillText(ALL[k], GW / 2, GH / 2 + fs * 0.03);
+      const d = g.getImageData(0, 0, GW, GH).data;
+      const offs = [], al = [];
+      for (let y = 0; y < GH; y++) {
+        for (let x = 0; x < GW; x++) {
+          const q = (y * GW + x) * 4;
+          const a = Math.max(d[q], d[q + 1], d[q + 2], d[q + 3]);
+          if (a > 10) {
+            offs.push(y * CW + x);
+            al.push(Math.min(255, Math.round(a * 1.15)));
+          }
+        }
+      }
+      if (offs.length === 0) { offs.push(((GH >> 1) * CW) + (GW >> 1)); al.push(200); }
+      if (k < RAMP.length) {
+        glyphOff.push(new Int32Array(offs));
+        glyphA.push(new Uint16Array(al));
+      } else {
+        sparkOff.push(new Int32Array(offs));
+        sparkA.push(new Uint16Array(al));
+      }
+    }
+  }
+
+  function layoutBox() {
+    const fr = footer.getBoundingClientRect();
+    const top = 24;
+    const bottom = Math.max(top + 100, fr.top - 4);
+    return { top: top, bottom: bottom, availW: VW * 0.97, availH: (bottom - top) * 0.97 };
+  }
+
+  // Na wysokich ekranach (telefon w pionie) łodygi pod wstążką wydłużają się,
+  // żeby bukiet wypełnił ekran, a nie tylko jego szerokość.
+  function adaptStems() {
+    const L = layoutBox();
+    setAllStems(0);
+    computeBounds();
+    const h = BOUNDS.maxY - BOUNDS.minY;
+    const scW = L.availW / (2 * BOUNDS.fitX), scH = L.availH / h;
+    if (scW < scH) {
+      const extra = clamp((L.availH / scW - h) * 0.95, 0, 1.7);
+      if (extra > 0.02) { setAllStems(extra); computeBounds(); }
+    }
+    geomDirty = true;
+    geomFinal = false;
+  }
+
+  function fit() {
+    const L = layoutBox();
+    const top = L.top, bottom = L.bottom;
+    const sc = Math.min(L.availW / (2 * BOUNDS.fitX), L.availH / (BOUNDS.maxY - BOUNDS.minY));
+    const canvasLeft = (VW - CW / DPR) / 2, canvasTop = (VH - CH / DPR) / 2;
+    CXc = (VW / 2 - canvasLeft) / cellCssW;
+    CYm = ((top + bottom) / 2 - canvasTop) / cellCssH;
+    PYm = (BOUNDS.maxY + BOUNDS.minY) / 2;
+    SCX = sc / cellCssW;
+    SCY = sc / cellCssH;
+  }
+
+  // Granice bukietu po pełnym rozkwicie dla obrotu 360° i całego zakresu pochylenia kamery
+  function computeBounds() {
+    buildScene(1000);
+    let minY = 1e9, maxY = -1e9;
+    for (let k = 0; k < NV; k++) {
+      const y = POS[k * 3 + 1];
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+    PIV = [DOME_C[0], (minY + maxY) / 2, DOME_C[2]];
+    let bx = 0, by0 = 1e9, by1 = -1e9, rmax = 0;
+    const tilts = [TILT_MIN, TILT_DEF, TILT_MAX];
+    for (let ti = 0; ti < tilts.length; ti++) {
+      const ct = Math.cos(tilts[ti]), st = Math.sin(tilts[ti]);
+      for (let ai = 0; ai < 24; ai++) {
+        const ang = ai * 15 * DEG;
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        for (let pi = 0; pi < patches.length; pi++) {
+          const p = patches[pi];
+          if (!p.vis) continue;
+          const end = p.off + p.nu * p.nv;
+          for (let k = p.off; k < end; k += 2) {
+            const x = POS[k * 3] - PIV[0], y = POS[k * 3 + 1] - PIV[1], z = POS[k * 3 + 2] - PIV[2];
+            const x1 = x * ca + z * sa, z1 = -x * sa + z * ca;
+            const y2 = y * ct - z1 * st, z2 = y * st + z1 * ct;
+            const inv = CAM_D / (CAM_D - z2);
+            const px = Math.abs(x1 * inv), py = y2 * inv;
+            if (px > bx) bx = px;
+            if (py < by0) by0 = py;
+            if (py > by1) by1 = py;
+            const r = x1 * x1 + y2 * y2 + z2 * z2;
+            if (r > rmax) rmax = r;
+          }
+        }
+      }
+    }
+    BOUNDS = { maxX: bx * 1.01, fitX: bx * 1.01, minY: by0 * 1.01, maxY: by1 * 1.01 };
+    FOG_R = Math.sqrt(rmax);
+  }
+
+  /* =====================================================================
+     6b. BROKAT – latające, migoczące drobinki wokół bukietu
+     ===================================================================== */
+  const SPARK_CHARS = ".'+x*-|";
+  const SP_DOT = 0, SP_TICK = 1, SP_PLUS = 2, SP_X = 3, SP_STAR = 4, SP_H = 5, SP_V = 6;
+  const NSPARK = 320;
+  const SP_COLS = [
+    [1.00, 0.80, 0.38],   // złoto
+    [1.00, 0.92, 0.66],   // jasne złoto
+    [1.00, 0.58, 0.76],   // różowy brokat
+    [1.00, 1.00, 1.00],   // srebrno-biały
+    [1.00, 0.70, 0.52]    // brzoskwiniowy
+  ];
+  const SPK = [];
+  (function () {
+    const r = rng(777);
+    for (let i = 0; i < NSPARK; i++) {
+      SPK.push({
+        th: r() * TAU,
+        w: (0.10 + r() * 0.30) * (r() < 0.3 ? -1 : 1),     // prędkość krążenia wokół bukietu
+        rf: Math.pow(r(), 1.5),                             // odległość od powierzchni kopuły
+        y0: r(),
+        vy: (0.035 + r() * 0.075) * (r() < 0.35 ? -1 : 1),  // jedne unoszą się, inne opadają
+        wob: r() * TAU, ws: 0.4 + r() * 0.9,
+        tw: r() * TAU, tf: 1.3 + r() * 3.6, sharp: 4 + Math.floor(r() * 9),
+        base: 0.18 + r() * 0.26,
+        col: Math.floor(r() * SP_COLS.length),
+        flip: r() * 10
+      });
+    }
+  })();
+  const SPX = new Float32Array(NSPARK), SPY = new Float32Array(NSPARK), SPZ = new Float32Array(NSPARK);
+  const SPB = new Float32Array(NSPARK), SPG = new Float32Array(NSPARK);
+  let sparkT = 0;
+  let sparkLimit = NSPARK;
+
+  // pozycje 3D drobinek -> ekran (ta sama kamera co bukiet)
+  function sparkleStage() {
+    const fade = 0.35 * smooth(0.3, 1.6, animT) + 0.65 * smooth(2.6, 5.0, animT);
+    const ca = Math.cos(rotA), sa = Math.sin(rotA), ct = Math.cos(tiltA), st = Math.sin(tiltA);
+    const px = PIV[0], py = PIV[1], pz = PIV[2], D = CAM_D;
+    const dNear = D - FOG_R, dSpan = 2 * FOG_R;
+    const yMin = BIND[1] - 0.2, yMax = DOME_C[1] + DOME_R + 0.65, ySpan = yMax - yMin;
+    const Rin = DOME_R + 0.14, Rmax = Math.max(Rin + 0.1, BOUNDS.maxX * 0.94);
+    for (let i = 0; i < NSPARK; i++) {
+      const p = SPK[i];
+      let f = (p.y0 + (p.vy * sparkT) / ySpan) % 1;
+      if (f < 0) f += 1;
+      const y = yMin + f * ySpan;
+      const edge = smooth(0, 0.1, f) * (1 - smooth(0.9, 1, f));
+      const dy = y - DOME_C[1];
+      // poza kopułą róż, a pod nią blisko łodyg
+      const rMin = dy * dy < Rin * Rin ? Math.sqrt(Rin * Rin - dy * dy) : 0.1;
+      const rTop = lerp(0.5, Rmax, smooth(yMin, DOME_C[1] - 0.3, y));
+      const rMax = Math.max(rMin + 0.05, rTop);
+      const r = rMin + (rMax - rMin) * p.rf + 0.05 * Math.sin(sparkT * p.ws + p.wob);
+      const th = p.th + p.w * sparkT;
+      const x = DOME_C[0] + r * Math.cos(th) - px, yy = y - py, z = DOME_C[2] + r * Math.sin(th) - pz;
+      const x1 = x * ca + z * sa, z1 = -x * sa + z * ca;
+      const y2 = yy * ct - z1 * st, z2 = yy * st + z1 * ct;
+      const depth = D - z2, inv = D / depth;
+      SPX[i] = CXc + x1 * inv * SCX;
+      SPY[i] = CYm - (y2 * inv - PYm) * SCY;
+      SPZ[i] = depth;
+      // migotanie: przez większość czasu delikatny pyłek, co chwilę ostry błysk
+      const tw = 0.5 + 0.5 * Math.sin(sparkT * p.tf + p.tw);
+      const g = Math.pow(tw, p.sharp);
+      let fog = (depth - dNear) / dSpan; fog = fog < 0 ? 0 : (fog > 1 ? 1 : fog);
+      SPB[i] = (p.base + (1 - p.base) * g) * edge * fade * (1 - 0.45 * fog);
+      SPG[i] = g;
+    }
+  }
+
+  function clearCell(col, row) {
+    const base = row * GH * CW + col * GW;
+    for (let y = 0; y < GH; y++) buf32.fill(BG32, base + y * CW, base + y * CW + GW);
+  }
+  function blitSpark(si, col, row, R, G, B) {
+    const offs = sparkOff[si], al = sparkA[si], cnt = offs.length;
+    const pbase = row * GH * CW + col * GW;
+    for (let q = 0; q < cnt; q++) {
+      const a = al[q];
+      buf32[pbase + offs[q]] = 0xFF000000 |
+        ((((B * a) >> 8) + 5) << 16) | ((((G * a) >> 8) + 3) << 8) | (((R * a) >> 8) + 3);
+    }
+  }
+  // rysuje drobinkę w komórce, jeśli nic z bukietu nie leży przed nią; zwraca true, gdy narysowano
+  function putSpark(si, col, row, depth, b, cr, cg, cb) {
+    if (col < 0 || row < 0 || col >= COLS || row >= ROWS) return false;
+    const k = row * COLS + col;
+    const zb = ZB[k];
+    if (zb < depth) return false;                      // zasłonięta przez różę / liść
+    if (zb < EMPTY) clearCell(col, row);               // bukiet za drobinką – drobinka na wierzchu
+    ZB[k] = depth;
+    let R = (cr * b * 255) | 0, G = (cg * b * 255) | 0, B = (cb * b * 255) | 0;
+    if (R > 250) R = 250; if (G > 250) G = 250; if (B > 248) B = 248;
+    blitSpark(si, col, row, R, G, B);
+    const ga = (Math.min(1, b * 1.2) * 255) | 0;
+    gbuf32[k] = (ga << 24) | (B << 16) | (G << 8) | R;
+    return true;
+  }
+
+  /* =====================================================================
+     7. POTOK RENDERINGU: wierzchołki -> punkty 3D -> komórki ASCII -> piksele
+     ===================================================================== */
+  let rotA = 0.35;                             // obrót wokół osi pionowej (bez ograniczeń – 360°)
+  let tiltA = TILT_DEF;                        // pochylenie kamery
+  let density = 2.0;
+  let lastPts = 0;
+
+  function vertexStage() {
+    const ca = Math.cos(rotA), sa = Math.sin(rotA), ct = Math.cos(tiltA), st = Math.sin(tiltA);
+    const px = PIV[0], py = PIV[1], pz = PIV[2];
+    const D = CAM_D, dNear = D - FOG_R, dSpan = 2 * FOG_R;
+    const scx = SCX, scy = SCY;
+    const l1x = L1[0], l1y = L1[1], l1z = L1[2], l2x = L2[0], l2y = L2[1], l2z = L2[2];
+    for (let pi = 0; pi < patches.length; pi++) {
+      const p = patches[pi];
+      if (!p.vis) continue;
+      const end = p.off + p.nu * p.nv;
+      for (let k = p.off; k < end; k++) {
+        const k3 = k * 3;
+        const x = POS[k3] - px, y = POS[k3 + 1] - py, z = POS[k3 + 2] - pz;
+        const x1 = x * ca + z * sa, z1 = -x * sa + z * ca;
+        const y2 = y * ct - z1 * st, z2 = y * st + z1 * ct;
+        const depth = D - z2, inv = D / depth;
+        SX[k] = CXc + x1 * inv * scx;
+        SY[k] = CYm - (y2 * inv - PYm) * scy;
+        SZ[k] = depth;
+
+        const n0 = NRM[k3], n1 = NRM[k3 + 1], n2 = NRM[k3 + 2];
+        let nx = n0 * ca + n2 * sa;
+        const nz1 = -n0 * sa + n2 * ca;
+        let ny = n1 * ct - nz1 * st, nz = n1 * st + nz1 * ct;
+        let vx = -x1, vy = -y2, vz = depth;
+        const vl = 1 / Math.sqrt(vx * vx + vy * vy + vz * vz);
+        vx *= vl; vy *= vl; vz *= vl;
+        let ndv = nx * vx + ny * vy + nz * vz;
+        if (ndv < 0) { nx = -nx; ny = -ny; nz = -nz; ndv = -ndv; }    // płatki są dwustronne
+        let dif = nx * l1x + ny * l1y + nz * l1z; if (dif < 0) dif = 0;
+        let fil = nx * l2x + ny * l2y + nz * l2z; if (fil < 0) fil = 0;
+        let hx = l1x + vx, hy = l1y + vy, hz = l1z + vz;
+        const hl = 1 / Math.sqrt(hx * hx + hy * hy + hz * hz);
+        let ndh = (nx * hx + ny * hy + nz * hz) * hl; if (ndh < 0) ndh = 0;
+        const s2 = ndh * ndh, s4 = s2 * s2, s8 = s4 * s4, s16 = s8 * s8;
+        const spec = s16 * s8 * s4;                                       // ~ ndh^28
+        const occ = MAT[k * 2], sheen = MAT[k * 2 + 1];
+        const fr = 1 - ndv, rim = fr * fr * Math.sqrt(fr) * sheen;
+        let I = (0.10 + 0.92 * dif + 0.20 * fil) * occ + spec * 0.35 * occ + rim * 0.40;
+        let fog = (depth - dNear) / dSpan; fog = fog < 0 ? 0 : (fog > 1 ? 1 : fog);
+        I *= 1 - 0.5 * fog;
+        SI[k] = I > 1 ? 1 : I;
+        const lum = 0.20 + 0.95 * I;
+        const sp = spec * 0.16 * occ;
+        CR[k] = COL[k3] * (lum + spec * 0.5) + sp + rim * 0.15 * COL[k3];
+        CG[k] = COL[k3 + 1] * (lum + spec * 0.5) + sp + rim * 0.15 * COL[k3 + 1];
+        CB[k] = COL[k3 + 2] * (lum + spec * 0.5) + sp + rim * 0.15 * COL[k3 + 2];
+      }
+    }
+  }
+
+  // Każdy czworokąt siatki jest gęsto próbkowany punktami (gęstość zależna od rozmiaru na ekranie),
+  // każdy punkt trafia do jednej komórki (kolumna, wiersz) z testem Z-bufora.
+  function splatStage() {
+    ZB.fill(EMPTY);
+    const cols = COLS, rows = ROWS, dens = density;
+    let pts = 0;
+    for (let pi = 0; pi < patches.length; pi++) {
+      const p = patches[pi];
+      if (!p.vis) continue;
+      const nu = p.nu, nv = p.nv, off = p.off, pid = p.id;
+      for (let j = 0; j < nv - 1; j++) {
+        for (let i = 0; i < nu - 1; i++) {
+          const a = off + j * nu + i, b = a + 1, c = a + nu, d = c + 1;
+          const ax = SX[a], ay = SY[a], bx = SX[b], by = SY[b], cx = SX[c], cy = SY[c], dx = SX[d], dy = SY[d];
+          const mnx = Math.min(ax, bx, cx, dx), mxx = Math.max(ax, bx, cx, dx);
+          const mny = Math.min(ay, by, cy, dy), mxy = Math.max(ay, by, cy, dy);
+          if (mxx < 0 || mny >= rows || mxy < 0 || mnx >= cols) continue;
+          const lu = Math.max(Math.abs(bx - ax), Math.abs(by - ay), Math.abs(dx - cx), Math.abs(dy - cy));
+          const lv = Math.max(Math.abs(cx - ax), Math.abs(cy - ay), Math.abs(dx - bx), Math.abs(dy - by));
+          let nU = Math.ceil(lu * dens), nV = Math.ceil(lv * dens);
+          if (nU <= 1 && nV <= 1) {
+            // czworokąt mniejszy niż komórka: wystarczy jeden punkt w środku (sąsiednie czworokąty pokrywają resztę)
+            const x = (ax + bx + cx + dx) * 0.25, y = (ay + by + cy + dy) * 0.25;
+            pts++;
+            if (x >= 0 && y >= 0 && x < cols && y < rows) {
+              const k = (y | 0) * cols + (x | 0);
+              const z = (SZ[a] + SZ[b] + SZ[c] + SZ[d]) * 0.25;
+              if (z < ZB[k]) {
+                ZB[k] = z;
+                IB[k] = (SI[a] + SI[b] + SI[c] + SI[d]) * 0.25;
+                RB[k] = (CR[a] + CR[b] + CR[c] + CR[d]) * 0.25;
+                GB[k] = (CG[a] + CG[b] + CG[c] + CG[d]) * 0.25;
+                BB[k] = (CB[a] + CB[b] + CB[c] + CB[d]) * 0.25;
+                IDB[k] = pid;
+              }
+            }
+            continue;
+          }
+          if (nU < 1) nU = 1; else if (nU > 64) nU = 64;
+          if (nV < 1) nV = 1; else if (nV > 64) nV = 64;
+          pts += (nU + 1) * (nV + 1);
+          const iU = 1 / nU, iV = 1 / nV;
+          const az = SZ[a], bz = SZ[b], cz = SZ[c], dz = SZ[d];
+          const ai = SI[a], bi = SI[b], ci = SI[c], di = SI[d];
+          const ar = CR[a], br = CR[b], cr = CR[c], dr = CR[d];
+          const ag = CG[a], bg = CG[b], cg = CG[c], dg = CG[d];
+          const ab = CB[a], bb = CB[b], cb = CB[c], db = CB[d];
+          for (let q = 0; q <= nV; q++) {
+            const t = q * iV;
+            const lx = ax + (cx - ax) * t, ly = ay + (cy - ay) * t, lz = az + (cz - az) * t;
+            const li = ai + (ci - ai) * t, lr = ar + (cr - ar) * t, lg = ag + (cg - ag) * t, lb = ab + (cb - ab) * t;
+            const rx = bx + (dx - bx) * t, ry = by + (dy - by) * t, rz = bz + (dz - bz) * t;
+            const ri = bi + (di - bi) * t, rr = br + (dr - br) * t, rg = bg + (dg - bg) * t, rb = bb + (db - bb) * t;
+            const sx = (rx - lx) * iU, sy = (ry - ly) * iU, sz = (rz - lz) * iU;
+            const si = (ri - li) * iU, sr = (rr - lr) * iU, sg = (rg - lg) * iU, sb = (rb - lb) * iU;
+            let x = lx, y = ly, z = lz, I = li, r = lr, g = lg, bl = lb;
+            for (let s = 0; s <= nU; s++) {
+              if (x >= 0 && y >= 0 && x < cols && y < rows) {
+                const k = (y | 0) * cols + (x | 0);
+                if (z < ZB[k]) {
+                  ZB[k] = z; IB[k] = I; RB[k] = r; GB[k] = g; BB[k] = bl; IDB[k] = pid;
+                }
+              }
+              x += sx; y += sy; z += sz; I += si; r += sr; g += sg; bl += sb;
+            }
+          }
+        }
+      }
+    }
+    lastPts = pts;
+    // gęstość próbkowania dopasowuje się do rozdzielczości, aby utrzymać min. ~60-90 tys. punktów
+    const want = clamp(Math.sqrt(TARGET_PTS / Math.max(1, pts)), 0.55, 1.12);
+    density = clamp(density * want, 1.55, 3.2);
+  }
+
+  function composeStage() {
+    const cols = COLS, rows = ROWS;
+    // 1. wyczyść obszar poprzednich znaków
+    if (prevBox[2] >= prevBox[0]) {
+      const x0 = prevBox[0] * GW, x1 = (prevBox[2] + 1) * GW;
+      const y0 = prevBox[1] * GH, y1 = (prevBox[3] + 1) * GH;
+      for (let y = y0; y < y1; y++) buf32.fill(BG32, y * CW + x0, y * CW + x1);
+    }
+    // 2. domknięcie pojedynczych dziur
+    FL.fill(0);
+    for (let row = 0; row < rows; row++) {
+      const base = row * cols;
+      for (let col = 0; col < cols; col++) {
+        const k = base + col;
+        if (ZB[k] < EMPTY) continue;
+        if (col > 0 && col < cols - 1) {
+          const l = k - 1, r = k + 1;
+          if (ZB[l] < EMPTY && ZB[r] < EMPTY && FL[l] === 0 && Math.abs(ZB[l] - ZB[r]) < 0.05) {
+            ZB[k] = (ZB[l] + ZB[r]) * 0.5; IB[k] = (IB[l] + IB[r]) * 0.5;
+            RB[k] = (RB[l] + RB[r]) * 0.5; GB[k] = (GB[l] + GB[r]) * 0.5; BB[k] = (BB[l] + BB[r]) * 0.5;
+            IDB[k] = ZB[l] < ZB[r] ? IDB[l] : IDB[r];
+            FL[k] = 1;
+            continue;
+          }
+        }
+        if (row > 0 && row < rows - 1) {
+          const u = k - cols, d = k + cols;
+          if (ZB[u] < EMPTY && ZB[d] < EMPTY && FL[u] === 0 && Math.abs(ZB[u] - ZB[d]) < 0.05) {
+            ZB[k] = (ZB[u] + ZB[d]) * 0.5; IB[k] = (IB[u] + IB[d]) * 0.5;
+            RB[k] = (RB[u] + RB[d]) * 0.5; GB[k] = (GB[u] + GB[d]) * 0.5; BB[k] = (BB[u] + BB[d]) * 0.5;
+            IDB[k] = ZB[u] < ZB[d] ? IDB[u] : IDB[d];
+            FL[k] = 1;
+          }
+        }
+      }
+    }
+    // 3. wygładzenie jasności w obrębie tego samego płatka (krawędzie między płatkami zostają ostre)
+    for (let row = 0; row < rows; row++) {
+      const base = row * cols;
+      for (let col = 0; col < cols; col++) {
+        const k = base + col;
+        const z = ZB[k];
+        if (z >= EMPTY) continue;
+        const id = IDB[k];
+        let sum = IB[k] * 2, w = 2, n;
+        if (col > 0) { n = k - 1; if (IDB[n] === id && Math.abs(ZB[n] - z) < 0.03) { sum += IB[n]; w++; } }
+        if (col < cols - 1) { n = k + 1; if (IDB[n] === id && Math.abs(ZB[n] - z) < 0.03) { sum += IB[n]; w++; } }
+        if (row > 0) { n = k - cols; if (IDB[n] === id && Math.abs(ZB[n] - z) < 0.03) { sum += IB[n]; w++; } }
+        if (row < rows - 1) { n = k + cols; if (IDB[n] === id && Math.abs(ZB[n] - z) < 0.03) { sum += IB[n]; w++; } }
+        SB[k] = sum / w;
+      }
+    }
+    // 4. cieniowanie krawędzi (ciemna szczelina tam, gdzie sąsiad leży wyraźnie bliżej) + glify
+    let minC = cols, minR = rows, maxC = -1, maxR = -1;
+    gbuf32.fill(0);
+    const nGlyph = RAMP.length;
+    for (let row = 0; row < rows; row++) {
+      const base = row * cols;
+      for (let col = 0; col < cols; col++) {
+        const k = base + col;
+        const z = ZB[k];
+        if (z >= EMPTY) continue;
+        if (col < minC) minC = col;
+        if (col > maxC) maxC = col;
+        if (row < minR) minR = row;
+        if (row > maxR) maxR = row;
+        const id = IDB[k];
+        let shade = 1;
+        let n, dz;
+        if (col > 0) { n = k - 1; dz = z - ZB[n]; if (dz > 0.016 && (IDB[n] !== id || dz > 0.06)) shade = 0.32; }
+        if (col < cols - 1) { n = k + 1; dz = z - ZB[n]; if (dz > 0.016 && (IDB[n] !== id || dz > 0.06)) shade = 0.32; }
+        if (row > 0) { n = k - cols; dz = z - ZB[n]; if (dz > 0.016 && (IDB[n] !== id || dz > 0.06)) shade = 0.32; }
+        if (row < rows - 1) { n = k + cols; dz = z - ZB[n]; if (dz > 0.016 && (IDB[n] !== id || dz > 0.06)) shade = 0.32; }
+
+        let I = SB[k] * shade;
+        if (I < 0) I = 0;
+        let gi = (Math.pow(I, 0.8) * nGlyph) | 0;
+        if (gi >= nGlyph) gi = nGlyph - 1;
+        let R = (RB[k] * shade * 255) | 0, G = (GB[k] * shade * 255) | 0, B = (BB[k] * shade * 255) | 0;
+        R = R < 0 ? 0 : (R > 250 ? 250 : R);
+        G = G < 0 ? 0 : (G > 250 ? 250 : G);
+        B = B < 0 ? 0 : (B > 248 ? 248 : B);
+        // poświata: jasne komórki świecą mocniej
+        const ga = (I * I * 230) | 0;
+        gbuf32[k] = (ga << 24) | (B << 16) | (G << 8) | R;
+        const offs = glyphOff[gi], al = glyphA[gi], cnt = offs.length;
+        const pbase = row * GH * CW + col * GW;
+        for (let q = 0; q < cnt; q++) {
+          const a = al[q];
+          buf32[pbase + offs[q]] = 0xFF000000 |
+            ((((B * a) >> 8) + 5) << 16) | ((((G * a) >> 8) + 3) << 8) | (((R * a) >> 8) + 3);
+        }
+      }
+    }
+    // 5. brokat na wierzchu (z testem głębi względem bukietu)
+    for (let i = 0; i < sparkLimit; i++) {
+      const b = SPB[i];
+      if (b < 0.04) continue;
+      const x = SPX[i], y = SPY[i];
+      if (x < 0 || y < 0 || x >= cols || y >= rows) continue;
+      const col = x | 0, row = y | 0, z = SPZ[i], g = SPG[i];
+      const c = SP_COLS[SPK[i].col];
+      let si;
+      if (b < 0.24) si = SP_DOT;
+      else if (b < 0.42) si = SP_TICK;
+      else if (b < 0.7) si = ((sparkT * 3 + SPK[i].flip) | 0) % 2 ? SP_PLUS : SP_X;   // obracający się płatek brokatu
+      else si = SP_STAR;
+      if (!putSpark(si, col, row, z, Math.min(1, b * 1.15), c[0], c[1], c[2])) continue;
+      if (col < minC) minC = col;
+      if (col > maxC) maxC = col;
+      if (row < minR) minR = row;
+      if (row > maxR) maxR = row;
+      // najjaśniejsze błyski dostają promienie gwiazdki
+      if (g > 0.78 && b > 0.6) {
+        const fb = b * 0.55;
+        if (putSpark(SP_H, col - 1, row, z, fb, c[0], c[1], c[2]) && col - 1 < minC) minC = col - 1;
+        if (putSpark(SP_H, col + 1, row, z, fb, c[0], c[1], c[2]) && col + 1 > maxC) maxC = col + 1;
+        if (putSpark(SP_V, col, row - 1, z, fb, c[0], c[1], c[2]) && row - 1 < minR) minR = row - 1;
+        if (putSpark(SP_V, col, row + 1, z, fb, c[0], c[1], c[2]) && row + 1 > maxR) maxR = row + 1;
+      }
+    }
+    // 6. wyślij na ekran tylko zmieniony obszar
+    let x0 = Math.min(prevBox[0], minC), y0 = Math.min(prevBox[1], minR);
+    let x1 = Math.max(prevBox[2], maxC), y1 = Math.max(prevBox[3], maxR);
+    if (prevBox[2] < prevBox[0]) { x0 = minC; y0 = minR; x1 = maxC; y1 = maxR; }
+    if (maxC < minC) { x0 = prevBox[0]; y0 = prevBox[1]; x1 = prevBox[2]; y1 = prevBox[3]; }
+    if (x1 >= x0 && y1 >= y0) {
+      vctx.putImageData(img, 0, 0, x0 * GW, y0 * GH, (x1 - x0 + 1) * GW, (y1 - y0 + 1) * GH);
+    }
+    prevBox = [minC, minR, maxC, maxR];
+  }
+
+  // Poświata: obraz w rozdzielczości siatki (1 piksel = 1 znak), rozmywany przez CSS na GPU
+  function present() {
+    gA.putImageData(gimg, 0, 0);
+    gB.globalCompositeOperation = 'copy';
+    gB.drawImage(glowA, 0, 0, glowB.width, glowB.height);
+  }
+
+  /* =====================================================================
+     8. ANIMACJA, OBRÓT, INTERAKCJA
+     ===================================================================== */
+  let animT = 0;
+  let timeScale = 1;
+  let geomDirty = true;
+  let geomFinal = false;
+  let typed = -1;
+
+  const rot = { dragging: false, vel: 0, dir: 1, lastX: 0, lastY: 0, lastT: 0, releaseT: -1e9 };
+
+  // Powolny auto-obrót 360° po rozkwicie; bezwładność po puszczeniu płynnie w niego przechodzi
+  function spinSpeedNow() { return (TAU / SPIN_PERIOD) * smooth(END_T - 1.2, END_T + 1.8, animT); }
+
+  function updateRotation(dt, now) {
+    if (rot.dragging) return;
+    const target = spinSpeedNow() * rot.dir;
+    rot.vel += (target - rot.vel) * (1 - Math.exp(-dt * 0.9));
+    rotA += rot.vel * dt;
+    if (rotA > TAU) rotA -= TAU;
+    else if (rotA < -TAU) rotA += TAU;
+    // po chwili bez dotyku kamera wraca do domyślnego pochylenia
+    if (now - rot.releaseT > 2500) tiltA += (TILT_DEF - tiltA) * (1 - Math.exp(-dt * 0.7));
+  }
+
+  function restart() {
+    animT = 0;
+    rot.dragging = false;
+    geomDirty = true;
+    geomFinal = false;
+    typed = -1;
+    stage.classList.remove('grabbing');
+  }
+
+  stage.addEventListener('pointerdown', function (e) {
+    if (e.button !== undefined && e.button > 0) return;
+    rot.dragging = true;
+    rot.lastX = e.clientX;
+    rot.lastY = e.clientY;
+    rot.lastT = performance.now();
+    rot.vel = 0;
+    try { stage.setPointerCapture(e.pointerId); } catch (err) { /* ignorujemy */ }
+    stage.classList.add('grabbing');
+  });
+  stage.addEventListener('pointermove', function (e) {
+    if (!rot.dragging) return;
+    const now = performance.now();
+    const dx = e.clientX - rot.lastX, dy = e.clientY - rot.lastY;
+    rot.lastX = e.clientX;
+    rot.lastY = e.clientY;
+    const span = clamp(Math.min(VW, VH * 1.2), 320, 900);
+    const dA = (dx / span) * Math.PI;                       // poziomo: obrót bez ograniczeń (360°)
+    rotA += dA;
+    tiltA = clamp(tiltA + (dy / span) * 1.6, TILT_MIN, TILT_MAX);   // pionowo: pochylenie
+    const dts = Math.max(8, now - rot.lastT) / 1000;
+    rot.vel = clamp(lerp(rot.vel, dA / dts, 0.4), -6, 6);
+    rot.lastT = now;
+  });
+  function endDrag() {
+    if (!rot.dragging) return;
+    rot.dragging = false;
+    rot.releaseT = performance.now();
+    if (rot.releaseT - rot.lastT > 90) rot.vel = 0;
+    if (Math.abs(rot.vel) > 0.25) rot.dir = rot.vel > 0 ? 1 : -1;  // auto-obrót kontynuuje w kierunku pchnięcia
+    stage.classList.remove('grabbing');
+  }
+  stage.addEventListener('pointerup', endDrag);
+  stage.addEventListener('pointercancel', endDrag);
+  stage.addEventListener('lostpointercapture', endDrag);
+  if (!window.PointerEvent) {
+    // starsze przeglądarki bez Pointer Events: te same gesty na zdarzeniach dotyku
+    stage.addEventListener('touchstart', function (e) {
+      const t = e.touches[0];
+      rot.dragging = true; rot.lastX = t.clientX; rot.lastY = t.clientY; rot.lastT = performance.now(); rot.vel = 0;
+      e.preventDefault();
+    }, { passive: false });
+    stage.addEventListener('touchmove', function (e) {
+      if (!rot.dragging) return;
+      const t = e.touches[0], now = performance.now();
+      const dx = t.clientX - rot.lastX, dy = t.clientY - rot.lastY;
+      rot.lastX = t.clientX; rot.lastY = t.clientY;
+      const span = clamp(Math.min(VW, VH * 1.2), 320, 900);
+      const dA = (dx / span) * Math.PI;
+      rotA += dA;
+      tiltA = clamp(tiltA + (dy / span) * 1.6, TILT_MIN, TILT_MAX);
+      rot.vel = clamp(lerp(rot.vel, dA / (Math.max(8, now - rot.lastT) / 1000), 0.4), -6, 6);
+      rot.lastT = now;
+      e.preventDefault();
+    }, { passive: false });
+    stage.addEventListener('touchend', endDrag);
+    stage.addEventListener('touchcancel', endDrag);
+  }
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+
+  document.getElementById('replay').addEventListener('click', function (e) {
+    e.preventDefault();
+    restart();
+  });
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'r' || e.key === 'R') restart();
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      const d = e.key === 'ArrowLeft' ? -1 : 1;
+      rot.vel = d * 1.6;
+      rot.dir = d;
+      rot.releaseT = performance.now();
+    } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      tiltA = clamp(tiltA + (e.key === 'ArrowUp' ? -6 : 6) * DEG, TILT_MIN, TILT_MAX);
+      rot.releaseT = performance.now();
+    }
+  });
+
+  let resizePending = false;
+  window.addEventListener('resize', function () {
+    if (resizePending) return;
+    resizePending = true;
+    requestAnimationFrame(function () { resizePending = false; resize(); });
+  });
+
+  /* =====================================================================
+     9. HUD I DEDYKACJA
+     ===================================================================== */
+  let fpsAcc = 0, fpsN = 0, fps = 60, hudT = 0;
+  // Tryb lżejszy dla słabszych telefonów: gdy przez dłuższą chwilę jest < 18 fps,
+  // większe znaki (mniej komórek), bez dużej poświaty i z mniejszą liczbą drobinek.
+  let cellScale = 1, lite = 0, slowFor = 0;
+  function adaptQuality(dt) {
+    if (animT < 1.2 || lite >= 2) return;
+    slowFor = dt > 1 / 18 ? slowFor + dt : Math.max(0, slowFor - dt * 0.5);
+    if (slowFor > 2.5) {
+      lite++;
+      slowFor = 0;
+      cellScale = lite === 1 ? 1.25 : 1.5;
+      glowB.style.display = 'none';
+      if (lite === 2) glowA.style.display = 'none';
+      sparkLimit = lite === 1 ? 200 : 120;
+      resize();
+    }
+  }
+  const fmt = function (n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); };
+  function phaseLabel() {
+    if (animT < 1.9) return 'wzrost łodyg';
+    if (animT < 2.9) return 'pąki';
+    if (animT < END_T) return 'rozkwit';
+    return 'kwitnie';
+  }
+  function updateHud(dt) {
+    fpsAcc += dt; fpsN++;
+    hudT += dt;
+    if (hudT > 0.4) {
+      fps = Math.round(fpsN / Math.max(1e-3, fpsAcc));
+      fpsAcc = 0; fpsN = 0; hudT = 0;
+      let deg = Math.round(((rotA / DEG) % 360 + 360) % 360);
+      hud.textContent = '> rose.sh [' + phaseLabel() + '] ' + roses.length + ' róż · ' +
+        (roses.length * NPET) + ' płatków · ' + fmt(lastPts) + ' pkt · ' + fps + ' fps · ' +
+        deg + '°/360° · ' + COLS + '×' + ROWS;
+    }
+  }
+  function updateTypewriter() {
+    const n = clamp(Math.floor((animT - TYPE_START) / 0.06), 0, MSG.length);
+    if (n !== typed) {
+      typed = n;
+      msgEl.textContent = MSG.slice(0, n);
+    }
+  }
+
+  /* =====================================================================
+     10. PĘTLA GŁÓWNA
+     ===================================================================== */
+  let lastNow = 0;
+  function loop(now) {
+    if (crashed) return;
+    try { frame(now); } catch (err) { showError(err && err.message ? err.message : String(err)); return; }
+    requestAnimationFrame(loop);
+  }
+  function frame(now) {
+    let dt = lastNow ? (now - lastNow) / 1000 : 1 / 60;
+    lastNow = now;
+    if (dt > 0.1) dt = 0.1;
+    animT += dt * timeScale;
+    sparkT += dt;
+
+    updateRotation(dt, now);
+
+    if (geomDirty || !geomFinal) {
+      buildScene(animT);
+      geomDirty = false;
+      geomFinal = animT > END_T + 0.3;
+    }
+    vertexStage();
+    sparkleStage();
+    splatStage();
+    composeStage();
+    present();
+    updateHud(dt);
+    updateTypewriter();
+    adaptQuality(dt);
+  }
+
+  function boot() {
+    createScene();
+    computeEnd();
+    resize();
+    geomDirty = true;
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () { buildGlyphs(); fit(); }).catch(function () {});
+    }
+    requestAnimationFrame(loop);
+  }
+
+  try { boot(); } catch (err) { showError(err && err.message ? err.message : String(err)); }
+})();
+</script>
+</body>
+</html>
